@@ -8,6 +8,7 @@
 #                        designs, if it is missing or older than the files it
 #                        is made from (setup.sh and "make" both do this too)
 #   make clean           delete build files (keeps results/)
+#   make help            print this list
 #
 # Settings, for example: make LATENCIES="0 20 80"
 #   LATENCIES    extra memory delay, in cycles, for each Rocket run (default 0 40)
@@ -21,7 +22,7 @@ MAX_CYCLES ?= 300000000
 SPIKE      ?= $(HOME)/spike-dot8/bin/spike
 export LATENCIES MAX_CYCLES SPIKE
 
-.PHONY: all check results rocket-verilog clean
+.PHONY: all check results rocket-verilog clean help list
 
 all:
 	@bash tools/run_all.sh
@@ -55,3 +56,6 @@ clean:
 	$(MAKE) -C hw clean
 	$(MAKE) -C sw clean
 	$(MAKE) -C rocket clean
+
+help list:
+	@sed -n '1,/^$$/s/^# \{0,1\}//p' Makefile

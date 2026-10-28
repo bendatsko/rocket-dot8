@@ -63,7 +63,7 @@ If a file the Rocket Verilog is made from has changed (`hw/Dot8RoCC.v`, `rocket/
 
 Settings go on the `make` line, for example `make LATENCIES="0 20 80"`: `LATENCIES` sets the memory delays for the Rocket runs (default `0 40`), and `MAX_CYCLES` sets the cycle limit per run (default 300 million).
 
-Other targets: `make check` runs only the tests (about a minute), `make results` only the benchmarks and tables, and `make rocket-verilog` only remakes `rocket/generated/` if it is out of date.
+Other targets: `make check` runs only the tests (about a minute), `make results` only the benchmarks and tables, `make rocket-verilog` only remakes `rocket/generated/` if it is out of date, and `make help` lists them all.
 
 Nothing `make` or `setup.sh` writes is committed to git (see `.gitignore`). To keep a set of results in the repo, add it on purpose: `git add -f results/summary.md results/*.csv`.
 
