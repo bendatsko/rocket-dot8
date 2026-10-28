@@ -5,7 +5,10 @@
 #   bash tools/run_all.sh --tests     only the tests         (make check)
 #   bash tools/run_all.sh --results   only the benchmarks    (make results)
 #
-# The screen shows one line per step. Each step's full output goes to
+# The screen shows one line per quick step. The long steps (Spike, the Rocket
+# Verilog, the Rocket simulators) also show their progress as it happens:
+# each kernel's result as it finishes, a "still working" line every 30
+# seconds, and how long the step took. Each step's full output goes to
 # results/logs/<step>.log, and a failed step prints the end of its log.
 # Results go to results/: summary.md (the tables for the report) and one
 # .csv per benchmark run.
@@ -54,6 +57,50 @@ step() {
     failed=1
     return 1
 }
+
+# live_step <label> <log> <text that must appear, or ""> <lines to show> <command...>
+#
+# For the long steps (Spike, making the Rocket Verilog, building and running
+# the Rocket simulators). Like step, but the screen shows, as they happen,
+# the log lines that match <lines to show> (for the benchmark runs: each
+# kernel's row as it finishes), plus a "still working" line every 30 seconds,
+# and the time the step took. So a long step never looks stuck.
+live_step() {
+    local label="$1" log="$2" pattern="$3" show="$4"
+    shift 4
+    local start=$SECONDS
+    printf '  %s\n' "$label"
+    (
+        while sleep 30; do
+            t=$((SECONDS - start))
+            printf '      ... still working (%d min %02d s)\n' $((t / 60)) $((t % 60))
+        done
+    ) &
+    local ticker=$!
+    "$@" 2>&1 | tee "$log" | grep --line-buffered -E "$show" | while IFS= read -r line; do
+        printf '      | %s\n' "$line"
+    done
+    local rc=${PIPESTATUS[0]}
+    kill "$ticker" 2>/dev/null
+    wait "$ticker" 2>/dev/null
+    local t=$((SECONDS - start))
+    local took
+    took="$(printf '%d min %02d s' $((t / 60)) $((t % 60)))"
+    if [ "$rc" = 0 ] && { [ -z "$pattern" ] || grep -qE "$pattern" "$log"; }; then
+        printf '      PASS (%s)\n' "$took"
+        return 0
+    fi
+    printf '      FAIL (%s)\n' "$took"
+    echo "      The last lines of $log:"
+    tail -n 20 "$log" | sed 's/^/      | /'
+    failed=1
+    return 1
+}
+
+# Which log lines the long steps show on screen.
+SHOW_BENCH='^(kernel |dot |gemv |gemm |conv3x3 |fir |mlp |TRAP|\[sim\]|%Error|ALL KERNELS|[0-9]+ KERNEL)'
+SHOW_VERILOG='^(==>|ERROR)|rror'
+SHOW_BUILD='%Error|error:'
 
 # Is Java installed? (Asked carefully on macOS, where a plain "java" with no
 # Java installed opens an install pop-up.)
@@ -107,8 +154,8 @@ fi
 echo "Benchmarks"
 
 if [ -x "$SPIKE" ]; then
-    if step "Spike: instruction counts" "$LOGS/spike.log" \
-        "ALL KERNELS MATCH" "$MAKE" -C sw spike SPIKE="$SPIKE"; then
+    if live_step "Spike: instruction counts" "$LOGS/spike.log" \
+        "ALL KERNELS MATCH" "$SHOW_BENCH" "$MAKE" -C sw spike SPIKE="$SPIKE"; then
         runs+=("spike|Spike|$LOGS/spike.log")
     fi
 else
@@ -133,8 +180,8 @@ verilog_ready() {
 
 if ! verilog_ready; then
     if have_java; then
-        if ! step "Rocket Verilog, both designs (first time: ~15 minutes)" "$LOGS/rocket-verilog.log" \
-            "" bash rocket/generate.sh; then
+        if ! live_step "Rocket Verilog, both designs (first time: ~15 minutes)" "$LOGS/rocket-verilog.log" \
+            "" "$SHOW_VERILOG" bash rocket/generate.sh; then
             skipped+=("Not run: Rocket before and after cycle counts
     Making the Rocket Verilog failed. Its full output: $LOGS/rocket-verilog.log")
         fi
@@ -146,10 +193,10 @@ fi
 
 if verilog_ready; then
     built=1
-    step "Rocket simulator, stock core (first time: minutes)" "$LOGS/rocket-build-baseline.log" \
-        "" "$MAKE" -C rocket sim DESIGN=baseline || built=0
-    step "Rocket simulator, with dot8 (first time: minutes)" "$LOGS/rocket-build-dot8.log" \
-        "" "$MAKE" -C rocket sim DESIGN=dot8 || built=0
+    live_step "Rocket simulator, stock core (first time: minutes)" "$LOGS/rocket-build-baseline.log" \
+        "" "$SHOW_BUILD" "$MAKE" -C rocket sim DESIGN=baseline || built=0
+    live_step "Rocket simulator, with dot8 (first time: minutes)" "$LOGS/rocket-build-dot8.log" \
+        "" "$SHOW_BUILD" "$MAKE" -C rocket sim DESIGN=dot8 || built=0
     if [ "$built" = 1 ]; then
         for lat in $LATENCIES; do
             suffix=""
@@ -158,12 +205,12 @@ if verilog_ready; then
                 suffix="-latency$lat"
                 desc=", memory +$lat"
             fi
-            if step "Before: stock Rocket$desc" "$LOGS/rocket-baseline$suffix.log" "ALL KERNELS RAN" \
-                "$MAKE" -C sw rocket DESIGN=baseline ARGS="+latency=$lat +max-cycles=$MAX_CYCLES"; then
+            if live_step "Before: stock Rocket$desc" "$LOGS/rocket-baseline$suffix.log" "ALL KERNELS RAN" \
+                "$SHOW_BENCH" "$MAKE" -C sw rocket DESIGN=baseline ARGS="+latency=$lat +max-cycles=$MAX_CYCLES"; then
                 runs+=("rocket-baseline$suffix|Before: stock Rocket$desc|$LOGS/rocket-baseline$suffix.log")
             fi
-            if step "After: Rocket with dot8$desc" "$LOGS/rocket$suffix.log" "ALL KERNELS MATCH" \
-                "$MAKE" -C sw rocket DESIGN=dot8 ARGS="+latency=$lat +max-cycles=$MAX_CYCLES"; then
+            if live_step "After: Rocket with dot8$desc" "$LOGS/rocket$suffix.log" "ALL KERNELS MATCH" \
+                "$SHOW_BENCH" "$MAKE" -C sw rocket DESIGN=dot8 ARGS="+latency=$lat +max-cycles=$MAX_CYCLES"; then
                 runs+=("rocket$suffix|After: Rocket with dot8$desc|$LOGS/rocket$suffix.log")
             fi
         done
