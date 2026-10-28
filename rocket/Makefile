@@ -1,0 +1,95 @@
+# The Rocket core, simulated in Verilator. There are two designs (see
+# Dot8Config.scala), picked with DESIGN=:
+#   DESIGN=dot8       "after": Rocket with the dot8 coprocessor (the default)
+#   DESIGN=baseline   "before": the stock Rocket core
+#
+#   make sim                      build the simulator (build/<design>/rocket-sim).
+#                                 The first build takes several minutes.
+#   make run PROGRAM=<file.hex>   build if needed, then run a program.
+#                                 Easier: "make rocket" in sw/.
+#   make test                     check the harness (memory and console) with
+#                                 a stand-in core. Needs no generated files.
+#   make clean
+#
+# Options:
+#   ARGS="+latency=40"            extra memory delay, in cycles
+#   ARGS="+max-cycles=1000000"    give up after this many cycles
+#   TRACE=1                       build with waveform recording, then run with
+#                                 ARGS=+waves=out.fst (open it in GTKWave)
+#
+# The Rocket Verilog in generated/<design>/ comes from generate.sh, which
+# setup.sh and the top-level "make" run (see the README).
+
+DESIGN  ?= dot8
+ifeq ($(filter $(DESIGN),dot8 baseline),)
+$(error DESIGN must be dot8 or baseline, not "$(DESIGN)")
+endif
+
+GEN      = generated/$(DESIGN)
+GEN_SRC  = $(sort $(wildcard $(GEN)/*.sv $(GEN)/*.v))
+HARNESS  = harness/axi_mem.v harness/axi_tohost.v harness/tb_rocket.v
+MAIN     = $(CURDIR)/harness/sim_main.cpp
+SIM      = build/$(DESIGN)/rocket-sim
+ifeq ($(DESIGN),baseline)
+PROGRAM ?= ../sw/build/bench-baseline.hex
+else
+PROGRAM ?= ../sw/build/bench.hex
+endif
+VERILATOR ?= verilator
+
+# Most of these match what Chipyard passes to Verilator for the same Rocket
+# and firtool versions. PRINTF_COND=0 silences Rocket's debug printouts.
+# --assert turns on the design's built-in checks: a failed one stops the
+# simulation with a message naming the Verilog file and line.
+VFLAGS = --cc --exe --build -j 0 --top-module tb_rocket \
+         -O3 --x-assign fast --x-initial fast \
+         --output-split 10000 --output-split-cfuncs 100 \
+         --assert -Wno-fatal -Wno-lint -Wno-style \
+         --timescale 1ns/1ps --max-num-width 1048576 \
+         +define+PRINTF_COND=0 \
+         +define+RANDOMIZE_MEM_INIT +define+RANDOMIZE_REG_INIT \
+         +define+RANDOMIZE_GARBAGE_ASSIGN +define+RANDOMIZE_INVALID_ASSIGN
+
+ifeq ($(TRACE),1)
+VFLAGS += --trace-fst
+endif
+
+.PHONY: sim run test clean
+
+sim: $(SIM)
+
+$(SIM): $(GEN_SRC) $(HARNESS) $(MAIN)
+	@if [ ! -f $(GEN)/RocketTop.sv ]; then \
+	    echo "rocket/$(GEN)/RocketTop.sv is missing."; \
+	    echo "The Rocket Verilog has not been made yet. Make it with: make rocket-verilog (in the top folder)"; \
+	    exit 1; \
+	fi
+	mkdir -p build/$(DESIGN)
+	$(VERILATOR) $(VFLAGS) -Mdir build/$(DESIGN)/obj -o ../rocket-sim $(GEN_SRC) $(HARNESS) $(MAIN)
+
+run: $(SIM)
+	@if [ ! -f "$(PROGRAM)" ]; then \
+	    echo "$(PROGRAM) not found. Build it first: cd ../sw && make riscv DESIGN=$(DESIGN)"; \
+	    exit 1; \
+	fi
+	$(SIM) +program=$(PROGRAM) $(ARGS)
+
+# The stand-in core (harness/test/fake_rocket.v) exits with code 42 and prints
+# "harness ok" when every check passes. Run once without and once with extra
+# memory delay.
+test:
+	mkdir -p build
+	$(VERILATOR) --cc --exe --build -j 0 --timing --top-module tb_rocket \
+	    -Wno-fatal -Wno-lint -Wno-style -Mdir build/test -o harness-test \
+	    harness/test/fake_rocket.v $(HARNESS) $(MAIN)
+	@for lat in 0 7; do \
+	    ./build/test/harness-test +program=harness/test/test.hex +latency=$$lat > build/test/out.txt 2>&1; \
+	    code=$$?; cat build/test/out.txt; \
+	    if [ $$code -ne 42 ] || ! grep -q "harness ok" build/test/out.txt; then \
+	        echo "HARNESS TEST FAILED (latency $$lat, exit code $$code)"; exit 1; \
+	    fi; \
+	done
+	@echo "HARNESS TEST PASSED"
+
+clean:
+	rm -rf build

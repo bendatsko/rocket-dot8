@@ -1,0 +1,6 @@
+# Keep Linux line endings in every text file, even when the repo is cloned on
+# Windows, so the scripts run inside WSL. Only setup.bat uses Windows endings.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.pdf binary
+*.png binary

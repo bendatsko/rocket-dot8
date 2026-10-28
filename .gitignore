@@ -1,0 +1,26 @@
+# Build output
+build/
+*.so
+__pycache__/
+
+# Made on each computer by setup.sh and make, never committed
+rocket/.work/
+rocket/generated/*
+!rocket/generated/README.md
+
+# What make writes into results/. To keep a run, commit it on purpose:
+#   git add -f results/summary.md results/*.csv
+results/logs/
+results/summary.md
+results/*.csv
+
+# Waveforms
+*.fst
+*.vcd
+
+# Files Windows, WSL and macOS add by themselves
+*:Zone.Identifier
+*Zone.Identifier
+Thumbs.db
+desktop.ini
+.DS_Store
