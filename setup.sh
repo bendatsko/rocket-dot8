@@ -103,14 +103,18 @@ _rd8_show "Spike" sh -c 'command -v spike'
 if [ "$(verilator --version 2>/dev/null | awk '{print $2}' | cut -d. -f1)" -lt 5 ] 2>/dev/null; then
     printf '    %-16s is older than version 5\n' "Verilator"; _rd8_missing=1
 fi
+# The chip-layout tools are not required: only make layout needs them, and
+# make synth / make apr load their modules by themselves. Shown, never failed on.
 if [ "$_rd8_modules" = 1 ]; then
-    echo "chip-layout tools (make layout; only these servers have them):"
-    _rd8_show "Design Compiler" sh -c 'command -v dc_shell'
-    _rd8_show "Innovus" sh -c 'command -v innovus'
-    _rd8_show "Calibre" sh -c 'command -v calibre'
-    if ! _rd8_have innovus; then
-        echo "    (the modules did not load: run eecstokens and aklog, then source setup.sh again)"
-    fi
+    echo "chip-layout tools (only make layout needs them; it loads them itself):"
+    for _rd8_t in dc_shell innovus calibre; do
+        if _rd8_have "$_rd8_t"; then
+            printf '    %-16s %s\n' "$_rd8_t" "$(command -v "$_rd8_t")"
+        else
+            printf '    %-16s not on the PATH now (make layout loads it; if that fails, run eecstokens and aklog)\n' "$_rd8_t"
+        fi
+    done
+    unset _rd8_t
 fi
 
 _rd8_rc=0
