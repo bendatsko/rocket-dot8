@@ -3,11 +3,11 @@
 #   make                 everything except the chip layout: all tests, all
 #                        benchmarks, and the results tables (same as make all).
 #                        Writes results/summary.md.
-#   make check           only the tests, about a minute (setup.sh runs this)
+#   make check           only the tests, about a minute
 #   make results         only the benchmarks and the results tables
 #   make rocket-verilog  make rocket/generated, the Rocket Verilog of both
 #                        designs, if it is missing or older than the files it
-#                        is made from (setup.sh and "make" both do this too)
+#                        is made from ("make" does this too)
 #   make clean           delete the builds and the benchmark results
 #                        (results/summary.md, the CSVs, results/logs/). Keeps
 #                        rocket/generated (minutes to remake) and the chip
@@ -49,7 +49,7 @@
 # Everything else that sets the timing is fixed by the design, not by a
 # setting: see "What sets the timing" in README.md.
 #
-# On a computer where setup.sh could not install packages (no sudo, as on the
+# On a computer where install.sh could not install packages (no sudo, as on the
 # University of Michigan servers), it puts the tools in ~/.rocket-dot8-tools
 # instead (another folder: set ROCKET_DOT8_TOOLS), and these targets find
 # them there.
@@ -61,7 +61,7 @@ MAX_CYCLES ?= 300000000
 SPIKE      ?= $(HOME)/spike-dot8/bin/spike
 export LATENCIES MAX_CYCLES SPIKE
 
-# Tools setup.sh installed into the home folder (only where it could not
+# Tools install.sh installed into the home folder (only where it could not
 # install packages). They go first on the PATH, for the targets that use them.
 ROCKET_DOT8_TOOLS ?= $(HOME)/.rocket-dot8-tools
 TOOLS_PATH := $(if $(wildcard $(ROCKET_DOT8_TOOLS)/env/bin/verilator),$(ROCKET_DOT8_TOOLS)/env/bin:)
@@ -111,8 +111,9 @@ rocket-verilog-clean: clean
 	find rocket/generated -mindepth 1 ! -name README.md -exec rm -rf {} +
 	rm -rf rocket/.work
 
-# Everything that is not source. The tools setup.sh installed outside this
-# folder (~/spike-dot8, ~/.rocket-dot8-tools, system packages) stay.
+# Everything that is not source. The tools install.sh installed outside this
+# folder (~/spike-dot8, ~/.rocket-dot8-tools, system packages) stay: that
+# is ./uninstall.sh.
 nuke: rocket-verilog-clean layout-clean
 	rm -rf tools/mnist/download
 	rm -f report/*.aux report/*.log report/*.out report/*.fls report/*.fdb_latexmk

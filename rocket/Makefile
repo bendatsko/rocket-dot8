@@ -18,7 +18,7 @@
 #                                 ARGS=+waves=out.fst (open it in GTKWave)
 #
 # The Rocket Verilog in generated/<design>/ comes from generate.sh, which
-# setup.sh and the top-level "make" run (see the README).
+# the top-level "make" runs (see the README).
 
 DESIGN  ?= dot8
 ifeq ($(filter $(DESIGN),dot8 baseline),)

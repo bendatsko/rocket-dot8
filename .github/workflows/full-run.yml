@@ -1,9 +1,9 @@
 # Runs everything on GitHub's machines, the same way a teammate would:
-# setup.sh, then make. results/summary.md appears on the run's summary page,
+# install.sh, then make. results/summary.md appears on the run's summary page,
 # and the whole results folder can be downloaded from the run.
 #
 # Start it by hand: GitHub -> Actions -> "Full run" -> "Run workflow".
-# Tick "Also run on macOS and Ubuntu 22.04" to test setup.sh there too
+# Tick "Also run on macOS and Ubuntu 22.04" to test install.sh there too
 # (slower, and macOS minutes count ten times against the free allowance).
 
 name: Full run
@@ -36,8 +36,8 @@ jobs:
             rocket/.work
           key: rocket-${{ runner.os }}-${{ hashFiles('rocket/generate.sh') }}
 
-      - name: setup.sh
-        run: bash setup.sh
+      - name: install.sh
+        run: bash install.sh
 
       - name: make
         run: make MAX_CYCLES=100000000

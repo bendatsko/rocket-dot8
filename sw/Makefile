@@ -87,7 +87,7 @@ riscv: $(ELF) $(HEX)
 check-riscv-cc:
 	@if [ -z "$(RISCV_PREFIX)" ]; then \
 	    echo "No RISC-V compiler found (tried: $(RISCV_PREFIXES:%=%gcc))."; \
-	    echo "Run ./setup.sh in the top folder, or pass RISCV_PREFIX=..."; \
+	    echo "Run ./install.sh in the top folder, or pass RISCV_PREFIX=..."; \
 	    exit 1; \
 	fi
 
@@ -103,7 +103,7 @@ $(HEX): $(ELF)
 spike: $(ELF)
 	@if [ ! -x "$(SPIKE)" ]; then \
 	    echo "Spike with the coprocessor is not installed at $(SPIKE)."; \
-	    echo "Install it with: ./setup.sh (in the top folder)"; \
+	    echo "Install it with: ./install.sh (in the top folder)"; \
 	    exit 1; \
 	fi
 	$(SPIKE) $(SPIKE_FLAGS) $(ELF)
