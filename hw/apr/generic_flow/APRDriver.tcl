@@ -726,7 +726,13 @@ oo::class create APRDriver {
         #
         # run CTS
         #clock_opt_design -out_dir ${RESULTS_PATH}/${TOP_LEVEL_NAME}_cts_res
-        clock_opt_design
+        # rocket-dot8 change: ccopt_design, not clock_opt_design. In Innovus
+        # 21.14 clock_opt_design only prints "Warning: clock_opt_design
+        # requires beta feature innovusClockOptFlow enabled." and builds no
+        # clock tree (rocket-dot8 runs of 2026-11-06: 0 clock buffers, the
+        # clock port driving all 70 flip-flops). ccopt_design is that
+        # release's CCOpt command; it reads the ccopt.spec sourced above.
+        ccopt_design
         report_ccopt_clock_trees -file ${optimization_and_aux_reports_path}/post_ccopt.rpt -histograms -list_special_pins -no_invalidate
         #
         # Post-CTS Optimization
