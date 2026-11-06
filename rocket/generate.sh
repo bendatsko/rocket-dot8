@@ -95,10 +95,14 @@ retry() {
     done
     return 1
 }
+RC_URL=https://github.com/chipsalliance/rocket-chip.git
 if [ ! -d "$RC/.git" ]; then
     git init -q "$RC"
-    git -C "$RC" remote add origin https://github.com/chipsalliance/rocket-chip.git
 fi
+# Set the address every time: a run cut short (or one with an older git)
+# can leave the folder without it.
+git -C "$RC" remote remove origin >/dev/null 2>&1 || true
+git -C "$RC" remote add origin "$RC_URL"
 retry git -C "$RC" fetch --depth 1 origin "$ROCKET_CHIP_COMMIT" || die "could not download rocket-chip"
 git -C "$RC" checkout --quiet --force FETCH_HEAD
 git -C "$RC" clean -fdxq -e out/
