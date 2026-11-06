@@ -41,14 +41,20 @@ VERILATOR ?= verilator
 # and firtool versions. PRINTF_COND=0 silences Rocket's debug printouts.
 # --assert turns on the design's built-in checks: a failed one stops the
 # simulation with a message naming the Verilog file and line.
+#
+# One difference from Chipyard: every register and memory starts at 0
+# (--x-initial 0, --x-assign 0, and no RANDOMIZE_* defines). With random
+# start values, each design draws its own random numbers, and the design
+# with the coprocessor has more registers, so the parts both cores share
+# (branch predictor, caches) would start in different states. Starting at 0,
+# the stock core and the core with dot8 run the plain code cycle for cycle
+# the same, which the results check (see tools/summarize.py).
 VFLAGS = --cc --exe --build -j 0 --top-module tb_rocket \
-         -O3 --x-assign fast --x-initial fast \
+         -O3 --x-assign 0 --x-initial 0 \
          --output-split 10000 --output-split-cfuncs 100 \
          --assert -Wno-fatal -Wno-lint -Wno-style \
          --timescale 1ns/1ps --max-num-width 1048576 \
-         +define+PRINTF_COND=0 \
-         +define+RANDOMIZE_MEM_INIT +define+RANDOMIZE_REG_INIT \
-         +define+RANDOMIZE_GARBAGE_ASSIGN +define+RANDOMIZE_INVALID_ASSIGN
+         +define+PRINTF_COND=0
 
 ifeq ($(TRACE),1)
 VFLAGS += --trace-fst
@@ -58,7 +64,7 @@ endif
 
 sim: $(SIM)
 
-$(SIM): $(GEN_SRC) $(HARNESS) $(MAIN)
+$(SIM): $(GEN_SRC) $(HARNESS) $(MAIN) Makefile
 	@if [ ! -f $(GEN)/RocketTop.sv ]; then \
 	    echo "rocket/$(GEN)/RocketTop.sv is missing."; \
 	    echo "The Rocket Verilog has not been made yet. Make it with: make rocket-verilog (in the top folder)"; \
