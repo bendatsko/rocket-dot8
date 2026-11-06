@@ -23,6 +23,7 @@
 #include <stdio.h>
 #include <stdint.h>
 #include "kernels.h"
+#include "mnist_net.h"
 
 #ifndef WARMUP
 #define WARMUP 1
@@ -97,13 +98,11 @@ static int run_dot8(void)
 
 static int8_t  buf_a[BIG + 64] __attribute__((aligned(8)));
 static int8_t  buf_b[BIG + 64] __attribute__((aligned(8)));
-static int32_t out[OUTS];                // where each kernel writes its answers
+static int32_t out[OUTS] __attribute__((aligned(8)));  // where each kernel writes its answers
 
-static int8_t  mlp_w1[MLP_HIDDEN * MLP_IN] __attribute__((aligned(8)));
-static int32_t mlp_b1[MLP_HIDDEN];
-static int8_t  mlp_w2[MLP_OUT * MLP_HIDDEN] __attribute__((aligned(8)));
-static int32_t mlp_b2[MLP_OUT];
-static int8_t  mlp_image[MLP_IN] __attribute__((aligned(8)));
+// The digit network, with the trained weights from mnist_net.h.
+static const mlp_t mnist_net = { mnist_w1, mnist_b1, mnist_w2, mnist_b2, MNIST_SHIFT };
+static int8_t mnist_hidden[MLP_HIDDEN] __attribute__((aligned(8)));
 
 // Small fixed-seed random number generator, so every run sees the same data.
 static uint32_t rng_state = 12345u;
@@ -165,7 +164,7 @@ typedef struct {
     uint32_t seed;                       // random-number state the test starts from
     int first_out;                       // where its plain answers are kept
     int n_out;                           // how many answers it has
-    int digit;                           // mlp only: the plain version's digit
+    int digit;                           // network only: the plain version's digit
 } row_t;
 
 static row_t rows[MAX_ROWS];
@@ -354,34 +353,82 @@ static void test_fir(int n_out, int taps)
              fir_dot8(buf_a, buf_b, out, n_out, taps));
 }
 
-static void test_mlp(void)
-{
-    int digit = 0;
-    mlp_t net = { mlp_w1, mlp_b1, mlp_w2, mlp_b2, 7 };
-    row_t *r = begin_test("mlp", (long)MLP_IN * MLP_HIDDEN + MLP_HIDDEN * MLP_OUT);
-    snprintf(r->shape, sizeof r->shape, "784-128-10");
+// The digit network from the proposal, with the trained weights from
+// mnist_net.h, on the first held-out test digit there. Three tests: layer 1
+// alone, layer 2 alone, and the whole network on one image.
+//
+// Unlike the other tests, these run on real weights and a real image rather
+// than random numbers. Most pixels of a handwritten digit are 0, for example.
 
-    // Random weights stand in for trained ones. The timing depends only on
-    // the layer sizes, not on the weight values.
-    fill(mlp_w1, MLP_HIDDEN * MLP_IN, -16, 15);
-    fill(mlp_w2, MLP_OUT * MLP_HIDDEN, -16, 15);
-    fill(mlp_image, MLP_IN, 0, 127);
-    for (int i = 0; i < MLP_HIDDEN; i++) {
-        mlp_b1[i] = (int32_t)(rng_next() % 2048) - 1024;
-    }
-    for (int i = 0; i < MLP_OUT; i++) {
-        mlp_b2[i] = (int32_t)(rng_next() % 2048) - 1024;
-    }
-    RUN_TEST(r, MLP_OUT,
-             digit = mlp_base(&net, mlp_image, out),
-             digit = mlp_dot8(&net, mlp_image, out));
-    // The predicted digit must match too.
+// The predicted digit must be the one tools/mnist/train.py expects (the C
+// integer math is the same as train.py's), and both versions must agree.
+static void check_digit(row_t *r, int digit)
+{
     if (pass == PASS_PLAIN) {
         r->digit = digit;
+        if (digit != mnist_expected[0]) {
+            printf("  ^ plain version answered %d, tools/mnist/train.py expects %d\n",
+                   digit, mnist_expected[0]);
+            failures++;
+        }
     }
     else if (r->ok == 1 && digit != r->digit) {
         r->ok = 0;
         failures++;
+    }
+}
+
+static void test_mlp_layer1(void)
+{
+    row_t *r = begin_test("mlp", (long)MLP_HIDDEN * MLP_IN);
+    snprintf(r->shape, sizeof r->shape, "layer1 784->128");
+    // The 128 one-byte hidden values go into out[], four to a word, so the
+    // usual check compares all of them (32 words).
+    RUN_TEST(r, MLP_HIDDEN / 4,
+             mlp_layer1_base(&mnist_net, mnist_images, (int8_t *)out),
+             mlp_layer1_dot8(&mnist_net, mnist_images, (int8_t *)out));
+}
+
+static void test_mlp_layer2(void)
+{
+    int digit = 0;
+    row_t *r = begin_test("mlp", (long)MLP_OUT * MLP_HIDDEN);
+    snprintf(r->shape, sizeof r->shape, "layer2 128->10");
+    // Layer 2's input is layer 1's output for the same image (not timed).
+    mlp_layer1_base(&mnist_net, mnist_images, mnist_hidden);
+    RUN_TEST(r, MLP_OUT,
+             digit = mlp_layer2_base(&mnist_net, mnist_hidden, out),
+             digit = mlp_layer2_dot8(&mnist_net, mnist_hidden, out));
+    check_digit(r, digit);
+}
+
+static void test_mlp(void)
+{
+    int digit = 0;
+    row_t *r = begin_test("mlp", (long)MLP_HIDDEN * MLP_IN + MLP_OUT * MLP_HIDDEN);
+    snprintf(r->shape, sizeof r->shape, "784-128-10");
+    RUN_TEST(r, MLP_OUT,
+             digit = mlp_base(&mnist_net, mnist_images, out),
+             digit = mlp_dot8(&mnist_net, mnist_images, out));
+    check_digit(r, digit);
+}
+
+// On this computer only (no timing, so it is fast): run both versions on
+// every test digit in mnist_net.h and print what the network answers.
+static void classify_all_test_digits(void)
+{
+    printf("\nDigit network on the %d test digits in mnist_net.h:\n", MNIST_N_IMAGES);
+    printf("%-6s %-6s %-6s %-12s %s\n", "image", "label", "plain", "coprocessor", "train.py");
+    for (int i = 0; i < MNIST_N_IMAGES; i++) {
+        const int8_t *image = mnist_images + i * MLP_IN;
+        int plain = mlp_base(&mnist_net, image, out);
+        int fast = mlp_dot8(&mnist_net, image, out);
+        printf("%-6d %-6d %-6d %-12d %d%s\n", i, mnist_labels[i], plain, fast,
+               mnist_expected[i],
+               (plain == fast && plain == mnist_expected[i]) ? "" : "   MISMATCH");
+        if (plain != fast || plain != mnist_expected[i]) {
+            failures++;
+        }
     }
 }
 
@@ -416,6 +463,8 @@ static void run_all_tests(void)
     test_fir(256, 64);
 #endif
 
+    test_mlp_layer1();
+    test_mlp_layer2();
     test_mlp();
 }
 
@@ -445,6 +494,18 @@ int main(void)
     else {
         printf("\nNo pass 2: this is the baseline build, for the stock Rocket core,\n"
                "which has no coprocessor.\n");
+    }
+
+    if (HAVE_COUNTERS) {
+        printf("\nDigit network: test digit 0 in mnist_net.h is a %d. Plain version: %d.",
+               mnist_labels[0], rows[n_rows - 1].digit);
+        if (run_dot8()) {
+            printf(" Coprocessor version: %s.", rows[n_rows - 1].ok == 1 ? "the same" : "DIFFERENT");
+        }
+        printf("\n");
+    }
+    else {
+        classify_all_test_digits();
     }
 
     // The same numbers as CSV, for tools/summarize.py and spreadsheets.

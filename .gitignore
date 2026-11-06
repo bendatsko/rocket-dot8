@@ -21,6 +21,16 @@ hw/apr/work_*/
 hw/apr/results_*/
 hw/apr/generic_flow/mmmc_view*
 
+# Downloaded by tools/mnist/train.py
+tools/mnist/download/
+
+# LaTeX build files (report/build.sh keeps only report.pdf)
+report/*.aux
+report/*.log
+report/*.out
+report/*.fls
+report/*.fdb_latexmk
+
 # Waveforms
 *.fst
 *.vcd

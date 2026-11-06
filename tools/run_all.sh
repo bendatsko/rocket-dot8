@@ -98,7 +98,7 @@ live_step() {
 }
 
 # Which log lines the long steps show on screen.
-SHOW_BENCH='^(Pass |kernel |dot |gemv |gemm |conv3x3 |fir |mlp |TRAP|\[sim\]|%Error|ALL KERNELS|[0-9]+ KERNEL)'
+SHOW_BENCH='^(Pass |kernel |dot |gemv |gemm |conv3x3 |fir |mlp |Digit network|TRAP|\[sim\]|%Error|ALL KERNELS|[0-9]+ KERNEL)'
 SHOW_VERILOG='^(==>|ERROR)|rror'
 SHOW_BUILD='%Error|error:'
 SHOW_LAYOUT='^(Error|ERROR)|Total cell area|slack \(|pdk.syn.tcl:|dot8.syn.tcl: wrote|dot8.apr.tcl:|do_block_floorplan:|APRDriver, starting|APR checks:|APR FAILED|dump_block_image:|could not get a license|^Layout:'

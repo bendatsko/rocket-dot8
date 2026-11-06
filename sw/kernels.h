@@ -45,7 +45,7 @@ void fir_base(const int8_t *x, const int8_t *h, int32_t *y, int n_out, int taps)
 void fir_dot8(const int8_t *x, const int8_t *h, int32_t *y, int n_out, int taps);
 
 // Neural network from the proposal: 784 inputs -> 128 hidden (ReLU) -> 10 outputs.
-//   Returns the predicted digit (index of the largest output).
+// sw/mnist_net.h has trained weights for it (made by tools/mnist/train.py).
 #define MLP_IN     784
 #define MLP_HIDDEN 128
 #define MLP_OUT    10
@@ -58,6 +58,16 @@ typedef struct {
     int shift;           // hidden values are (sum + bias) >> shift, then clamped to 0..127
 } mlp_t;
 
+// Layer 1: hidden = clamp((w1 image + b1) >> shift, 0, 127), MLP_HIDDEN values.
+void mlp_layer1_base(const mlp_t *net, const int8_t *image, int8_t *hidden);
+void mlp_layer1_dot8(const mlp_t *net, const int8_t *image, int8_t *hidden);
+
+// Layer 2: outputs = w2 hidden + b2, MLP_OUT values.
+//   Returns the predicted digit (index of the largest output, the first on a tie).
+int mlp_layer2_base(const mlp_t *net, const int8_t *hidden, int32_t *outputs);
+int mlp_layer2_dot8(const mlp_t *net, const int8_t *hidden, int32_t *outputs);
+
+// Both layers, one image. Returns the predicted digit.
 int mlp_base(const mlp_t *net, const int8_t *image, int32_t *outputs);
 int mlp_dot8(const mlp_t *net, const int8_t *image, int32_t *outputs);
 

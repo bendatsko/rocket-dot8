@@ -13,9 +13,11 @@ The tools are the standard ones: **Verilator** and **Icarus Verilog** for simula
 | Coprocessor hardware (`hw/Dot8RoCC.v`) | Done. Passes its testbench (2,028 checks) in Icarus Verilog and in Verilator. |
 | C functions for the new instructions (`sw/dot8.h`) | Done. Encodings checked by disassembling a RISC-V build. |
 | Benchmark kernels (`sw/`) | Done. Every coprocessor version matches the plain version: on a laptop (C model), in Spike, and on the simulated Rocket. |
+| Digit network with trained weights (`sw/mnist_net.h`, `tools/mnist/`) | Done. 95.0% of 2,000 held-out digits right, in 8-bit integers. Timed per layer and per image. See [The digit network](#the-digit-network). |
 | Spike model of the coprocessor (`tools/spike-dot8/`) | Done. Runs the full benchmark. |
 | Rocket simulation in Verilator (`rocket/`), before and after | Done. Runs on macOS and on Windows (WSL); two teammates' computers gave identical numbers. |
-| Before/after cycle counts on Rocket | Done: about 13x faster on long dot products, about 10x on the digit-recognition network. See [Results](#results). |
+| Before/after cycle counts on Rocket | Done: about 13x faster on long dot products, about 10x on the digit-recognition network, per layer and per image. See [Results](#results). |
+| Final report (`report/`) and slides | Written from the results. The report's Group Dynamics section needs each person's part. |
 | Synthesis and layout (`make synth`, `make apr`), an extra for the end | Scripts written from Ben's Cerberus supervisor flow, set up for TSMC 16 nm on the University of Michigan servers; other process kits plug in. Not run yet. See [Synthesis and layout](#synthesis-and-layout). |
 
 ## Setup (once per computer)
@@ -208,24 +210,24 @@ Spike is the standard RISC-V instruction simulator. It runs the full benchmark i
 
 ## Results
 
-From Ben's run of November 5, 2026 (GCC 16.2). "Before" is the plain version on the stock core, "after" the coprocessor version on the core with dot8. `make` writes the full tables, with every count, to `results/summary.md`.
-
-That run predates the measurement fixes described in [Before and after](#before-and-after), so refresh this table from `results/summary.md` after the next `make`. The numbers do move: a check run with the fixes, compiled with GCC 13.2 instead, gave 12.8x for the 4,096-element dot product, 10.5x for the network, and 7.0x for the network with the extra memory delay, with the plain code identical to the cycle on both cores at both delays. The compiler alone changes the plain loops' speed by several percent.
+From a check run of the current code on November 6, 2026, on Linux, with the benchmark compiled with GCC 13.2. "Before" is the plain version on the stock core, "after" the coprocessor version on the core with dot8. The plain code took exactly the same number of cycles on both cores at both memory delays, and every coprocessor answer matched. `make` writes the full tables, with every count, to `results/summary.md`; the compiler changes the plain loops' speed by several percent, so replace this table with the numbers from your own `make`.
 
 | Kernel | Shape | Before (cycles) | After (cycles) | Speedup | Speedup, memory +40 |
 |---|---|---|---|---|---|
-| dot | n=64 | 820 | 113 | 7.3x | 5.6x |
-| dot | n=512 | 6,145 | 484 | 12.7x | 11.3x |
-| dot | n=4096 | 49,666 | 3,667 | **13.5x** | 13.4x |
-| gemv | 64x64 | 46,186 | 4,959 | 9.3x | 9.4x |
-| gemv | 128x784 | 1,129,081 | 114,415 | 9.9x | 6.6x |
-| gemm | 16x16x16 | 52,641 | 9,347 | 5.6x | 5.6x |
-| gemm | 32x32x64 | 801,467 | 86,850 | 9.2x | 9.2x |
-| conv3x3 | 10x10, 8 channels | 535,481 | 130,015 | 4.1x | 4.1x |
-| conv3x3 | 10x10, 16 channels | 1,880,892 | 351,191 | 5.4x | 5.4x |
-| fir | 256 outputs, 16 taps | 52,583 | 13,922 | 3.8x | 3.8x |
-| fir | 256 outputs, 64 taps | 199,744 | 26,339 | 7.6x | 7.6x |
-| mlp | 784-128-10 | 1,147,740 | 118,769 | **9.7x** | 6.5x |
+| dot | n=64 | 801 | 90 | 8.9x | 5.2x |
+| dot | n=512 | 6,149 | 485 | 12.7x | 12.6x |
+| dot | n=4096 | 49,560 | 3,897 | **12.7x** | 11.5x |
+| gemv | 64x64 | 50,293 | 5,075 | 9.9x | 10.1x |
+| gemv | 128x784 | 1,231,356 | 128,383 | 9.6x | 6.6x |
+| gemm | 16x16x16 | 52,616 | 7,724 | 6.8x | 6.8x |
+| gemm | 32x32x64 | 801,379 | 72,531 | 11.0x | 11.1x |
+| conv3x3 | 10x10, 8 channels | 540,373 | 135,029 | 4.0x | 4.0x |
+| conv3x3 | 10x10, 16 channels | 2,013,689 | 345,831 | 5.8x | 5.8x |
+| fir | 256 outputs, 16 taps | 52,813 | 13,917 | 3.8x | 3.8x |
+| fir | 256 outputs, 64 taps | 199,997 | 26,340 | 7.6x | 7.6x |
+| mlp | layer 1 (784 to 128) | 1,203,816 | 116,853 | 10.3x | 6.9x |
+| mlp | layer 2 (128 to 10) | 15,687 | 1,501 | 10.5x | 10.6x |
+| mlp | 784-128-10, one image | 1,219,940 | 118,810 | **10.3x** | 6.9x |
 
 ## Where the speedup comes from
 
@@ -235,20 +237,20 @@ Every speedup is the product of two factors:
 
 | Kernel | Shape | Instructions per MAC, before → after | Fewer instructions | Cycles per instruction, before → after | Fewer cycles per instruction | Speedup |
 |---|---|---|---|---|---|---|
-| dot | n=4096 | 7.00 → 0.76 | 9.3x | 1.73 → 1.19 | 1.46x | 13.5x |
-| mlp | 784-128-10 | 7.03 → 0.78 | 9.0x | 1.61 → 1.49 | 1.08x | 9.7x |
-| mlp, memory +40 | 784-128-10 | 7.03 → 0.78 | 9.0x | 1.70 → 2.35 | 0.72x | 6.5x |
-| gemm | 16x16x16 | 7.50 → 1.37 | 5.5x | 1.71 → 1.67 | 1.03x | 5.6x |
-| conv3x3 | 8 channels | 9.43 → 3.22 | 2.9x | 1.54 → 1.09 | 1.41x | 4.1x |
-| fir | 16 taps | 7.44 → 2.39 | 3.1x | 1.73 → 1.42 | 1.21x | 3.8x |
+| dot | n=4096 | 7.00 → 0.76 | 9.3x | 1.73 → 1.26 | 1.37x | 12.7x |
+| mlp | 784-128-10, one image | 7.03 → 0.78 | 9.0x | 1.71 → 1.49 | 1.14x | 10.3x |
+| mlp, memory +40 | 784-128-10, one image | 7.03 → 0.78 | 9.0x | 1.80 → 2.34 | 0.77x | 6.9x |
+| gemm | 16x16x16 | 7.56 → 1.37 | 5.5x | 1.70 → 1.37 | 1.24x | 6.8x |
+| conv3x3 | 10x10, 8 channels | 9.27 → 3.13 | 3.0x | 1.58 → 1.17 | 1.35x | 4.0x |
+| fir | 256 outputs, 16 taps | 7.50 → 2.39 | 3.1x | 1.72 → 1.42 | 1.21x | 3.8x |
 
 (`results/summary.md` has this table for every kernel and both memory delays.)
 
 **Fewer instructions.** In a long loop, the plain version spends 7 instructions per multiply-accumulate (56 per eight) and the coprocessor version 6 per eight, so at best 9.3x fewer. Every dot product also has fixed costs that the coprocessor does not shrink: the function call, `dot8_clear`, `dot8_read`, storing the result, and setting up the loop. Long dot products (n=4096, the 784-wide network layer) hide those costs and reach about 9x. Short ones do not: GEMM with K=16 is two `dot8_mac` per output, the 8-channel convolution one `dot8_mac` per filter position, and the 16-tap FIR filter pays an extra group of eight zeros for every output (see [Kernels](#kernels)).
 
-**Fewer cycles per instruction.** The plain loop waits on Rocket's multiplier, which works through 8 bits per cycle, so a plain instruction averages about 1.7 cycles. `dot8_mac` finishes in one cycle; the coprocessor loop averages about 1.2 cycles per instruction, mostly because `dot8_mac` waits for the load just before it (issuing the loads earlier removes that wait; see [How far can this go](#how-far-can-this-go)). That is the extra 1.46x on the long dot product, and why 9.3x fewer instructions became 13.5x fewer cycles.
+**Fewer cycles per instruction.** The plain loop waits on Rocket's multiplier, which works through 8 bits per cycle, so a plain instruction averages about 1.7 cycles. `dot8_mac` finishes in one cycle; the coprocessor loop averages about 1.26 cycles per instruction, mostly because `dot8_mac` waits for the load just before it (issuing the loads earlier removes that wait; see [How far can this go](#how-far-can-this-go)). That is the extra 1.37x on the long dot product, and why 9.3x fewer instructions became 12.7x fewer cycles.
 
-**Memory.** The data cache holds 16 KB. The network's first layer has 100 KB of weights, so every 64-byte line of weights misses, and the cache handles one miss at a time. A miss costs about 15 cycles with no extra delay and about 55 with 40 extra (worked out from the GEMV numbers). The plain version spends most of its time multiplying, so the misses hardly show; the coprocessor version is 10 times shorter, so the same misses are a big part of it. That is why the network drops from 9.7x to 6.5x with the extra delay, while the dot product, whose 8 KB fits in the cache, stays at 13.4x.
+**Memory.** The data cache holds 16 KB. The network's first layer has 100 KB of weights, so every 64-byte line of weights misses, and the cache handles one miss at a time. A miss costs about 15 cycles with no extra delay and about 55 with 40 extra (worked out from the GEMV numbers). The plain version spends most of its time multiplying, so the misses hardly show; the coprocessor version is 10 times shorter, so the same misses are a big part of it. That is why the network drops from 10.3x to 6.9x with the extra delay, while the dot product, whose 8 KB fits in the cache, keeps 11.5x.
 
 ## How far can this go
 
@@ -296,7 +298,7 @@ BLAS is the standard library of linear-algebra routines. We use the same operati
 | GEMM (BLAS level 3) | matrix times matrix | batched inference, most ML workloads | 16x16x16, 32x32x64 |
 | 3x3 convolution | sliding weighted sum over an image | image filters, convolutional network layers | 10x10, 8 and 16 channels |
 | FIR filter | sliding weighted sum over a signal | audio and signal processing | 256 outputs, 16 and 64 taps |
-| MLP | 784 inputs, 128 hidden neurons (ReLU), 10 outputs | the network from the proposal | one image |
+| MLP | 784 inputs, 128 hidden neurons (ReLU), 10 outputs, trained weights | the network from the proposal | layer 1, layer 2, and one whole image |
 
 For each kernel the benchmark reports cycles and instructions for both versions, the speedup, and PASS or FAIL. Each version runs once untimed first, so both start with warm caches.
 
@@ -306,6 +308,17 @@ Two places where the coprocessor's groups of eight cost something, which the ana
 - **GEMM.** The second matrix is stored transposed so that each output is a dot product of two rows that sit next to each other in memory.
 
 FFT doesn't fit this coprocessor: its basic step combines numbers two at a time, not as a long dot product. That makes it a useful example of a kernel the coprocessor can't speed up.
+
+## The digit network
+
+The network from the proposal, with real weights: 784 inputs (a 28x28 image), 128 hidden neurons (ReLU), 10 outputs, one per digit. The answer is the largest output.
+
+- **Data:** 10,000 handwritten MNIST digits from the npm package [`mnist` 1.1.0](https://github.com/cazala/mnist) (MIT license). A fixed seed splits them into 8,000 for training and 2,000 held out for testing.
+- **Training:** `tools/mnist/train.py` trains the network in floating point (Python with numpy only), then converts it to the integers the benchmark uses: pixels 0 to 127, 8-bit weights, 32-bit biases, and hidden values `(sum + bias) >> 11`, clamped to 0 to 127. It writes `sw/mnist_net.h`: the weights, and the first 10 held-out digits with their labels and the answer it expects for each.
+- **Accuracy:** the integer network gets 1,899 of the 2,000 held-out digits right (95.0%); the floating-point network gets 1,901 (95.0%).
+- **In the benchmark:** three rows time the network on the first held-out digit (a 2): layer 1 (784 to 128), layer 2 (128 to 10), and the whole image. The predicted digit must be the one `train.py` expects, and both versions must agree. `make -C sw host` also runs both versions on all 10 digits in `sw/mnist_net.h` and prints each answer.
+
+`sw/mnist_net.h` is checked in, so nothing here needs Python or the internet. To train again: `python3 tools/mnist/train.py` (needs numpy; it downloads the package once into `tools/mnist/download/` and checks its SHA-1), then `make clean` and `make`.
 
 ## Repo layout
 
@@ -322,6 +335,10 @@ hw/apr/                  Innovus scripts and the APR driver
 hw/pdk/                  one settings file per process kit (tsmc16.tcl, template.tcl)
 hw/load_modules.bash     loads Design Compiler and Innovus on the University of Michigan servers
 sw/                      benchmark, kernels, dot8.h, and rt/ (runtime for RISC-V)
+sw/mnist_net.h           the digit network's trained weights and 10 test digits (made by tools/mnist/train.py)
+tools/mnist/train.py     trains the digit network and writes sw/mnist_net.h
+report/                  the final report: report.tex, report.pdf, and build.sh, which remakes
+                         its table, figures and numbers from results/
 rocket/Dot8Config.scala  the two Rocket designs: stock (before) and with our coprocessor (after)
 rocket/generate.sh       makes rocket/generated/ (the Rocket Verilog of both designs)
 rocket/make_wrapper.py   gives each generated design simple port names (RocketTop.sv)
@@ -367,18 +384,13 @@ results/                 what make writes (summary.md, CSV files, logs/; not in 
 
 Put your name next to anything you take. The final report needs a "Group Dynamics" section saying who did what, so keep this list current.
 
-**Checkpoint**
-- [ ] Status report (1 page): the before/after table, where the speedup comes from, unresolved issues, timeline
-- [ ] Keep one agreed set of results in the repo: after `make`, `git add -f results/summary.md results/*.csv`
-
 **Finish the evaluation**
-- [ ] Plots from the before/after tables: speedup against size, and instructions saved against cycles saved
-- [ ] Per-layer timing of the digit network (the proposal promises cycles per layer and per image)
-- [ ] Real MNIST weights: train and quantize the network in Python, export it to C, report accuracy (the timing will not change)
-- [ ] Optional: FFT, as a kernel the coprocessor can't help
+- [x] Plots from the before/after tables (`report/build.sh` makes them from `results/`)
+- [x] Per-layer and per-image timing of the digit network
+- [x] Real MNIST weights, trained and quantized in Python, exported to C, with accuracy
 
 **Make it faster** (see [How far can this go](#how-far-can-this-go); each goes into `Dot8Config` or the coprocessor, and "before" stays the stock core)
-- [ ] Unroll the inner `dot8_mac` loops, loads first (software only; measured 23x to 27x on a long dot product, against 13.5x now)
+- [ ] Unroll the inner `dot8_mac` loops, loads first (software only; measured 23x to 27x on a long dot product)
 - [ ] Keep the input vector inside the coprocessor, so both operands of each instruction can be weights (16 multiply-accumulates per instruction)
 - [ ] Let the coprocessor read memory itself through Rocket's cache port
 - [ ] Combine the last multiply-accumulate and the read into one instruction
@@ -388,5 +400,5 @@ Put your name next to anything you take. The final report needs a "Group Dynamic
 - [ ] Ben: `make layout` on the university server (area, timing, power, and a layout picture for the slides)
 
 **Final**
-- [ ] Presentation
-- [ ] Final report, including the Group Dynamics section
+- [ ] Presentation (slides written; decide who presents which part)
+- [ ] Final report (`report/report.pdf`): fill in the Group Dynamics section, then `bash report/build.sh`

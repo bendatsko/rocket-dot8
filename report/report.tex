@@ -1,0 +1,190 @@
+\documentclass[11pt,letterpaper]{article}
+
+% Same look as the proposal. Every measured number comes from
+% generated/numbers.tex and generated/table_results.tex, which
+% report/figures.py makes from a results folder (see report/build.sh).
+
+% ---------- Page and fonts ----------
+\usepackage[margin=0.8in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{mathptmx}
+\usepackage[scaled=0.90]{helvet}
+\usepackage{microtype}
+\usepackage{amsmath}
+
+% ---------- Figures, boxes, tables ----------
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,decorations.pathreplacing}
+\usepackage[font=small,labelfont=bf,labelsep=period]{caption}
+\usepackage{booktabs}
+\usepackage{array}
+
+% ---------- Headings ----------
+\usepackage{titlesec}
+\titleformat{\section}{\large\bfseries}{}{0pt}{}
+\titlespacing*{\section}{0pt}{1.2ex plus .3ex minus .2ex}{0.4ex}
+\setcounter{secnumdepth}{0}
+\setlength{\parskip}{0.5ex}
+\setlength{\parindent}{0pt}
+
+\usepackage[hidelinks]{hyperref}
+
+\input{generated/numbers.tex}
+\newcommand{\x}{$\times$}
+\newcommand{\fillin}[1]{\textcolor{red}{[#1]}}
+
+\begin{document}
+
+% ---------- Title block ----------
+\begin{center}
+  {\LARGE\bfseries Accelerating Neural-Network Inference with a\\[2pt]
+   Custom Coprocessor on the RISC-V Rocket Core\par}
+  \vspace{7pt}
+  {\normalsize Angela Li \quad Benjamin Datsko \quad Jordan Jones \quad Tzu-Hsuan Lee \quad Wei-Tung Lai\par}
+  \vspace{2pt}
+  {\small\color{black!70} Final Report \,\textperiodcentered\, EECS 573, Fall 2026 \,\textperiodcentered\, University of Michigan\par}
+\end{center}
+\vspace{-4pt}
+\rule{\linewidth}{0.6pt}
+\vspace{-8pt}
+
+% ---------- Summary ----------
+\section{Summary}
+
+We built dot8, a coprocessor that multiplies eight pairs of 8-bit numbers and adds the products to a running total in one instruction. It attaches to the Rocket core through Rocket's standard coprocessor port (RoCC) and leaves the core unchanged. On the simulated Rocket, a dot product of 4,096 numbers runs \SpDotL\x{} faster, and the handwritten-digit network from our proposal runs \SpNet\x{} faster per image (\BcNet{} cycles before, \AcNet{} after), with identical answers. With 40 extra cycles on every memory access, the network's speedup falls to \SpdNet\x{}, because its weights do not fit in the data cache. The network, trained by us and run in 8-bit integers, recognizes \AccInt\% of \AccTotal{} held-out digits.
+
+% ---------- Motivation ----------
+\section{Motivation and Objective}
+
+Small embedded processors run \emph{quantized} neural networks, with 8-bit weights and inputs~\cite{jacob}. One operation dominates them: the multiply-accumulate (MAC). The digit network in our proposal (784 inputs, 128 hidden neurons, 10 outputs) performs 101,632 MACs per image. Rocket~\cite{rocket} has no packed-data instructions, so its compiled C code spends 7 instructions on each MAC: two loads, a multiply, an add, two address steps and the loop branch. Its registers, however, are 64 bits wide and hold eight 8-bit numbers each. Our objective: a minimal unit that takes eight weights and eight inputs straight from two core registers, attaches through the standard port, needs no memory of its own, and leaves the core alone; and a measurement of how much it speeds up inference, per layer and per image, against the unchanged core. Gemmini~\cite{gemmini} (a large accelerator on the same port) and XpulpNN~\cite{xpulpnn} (packed instructions inside a modified core) bracket this design point.
+
+% ---------- Design ----------
+\section{Design}
+
+\begin{figure}[!h]
+\centering
+\resizebox{0.86\linewidth}{!}{%
+\begin{tikzpicture}[x=1cm,y=1cm, font=\sffamily\scriptsize, >={Stealth[length=4.5pt,width=4pt]},
+  cell/.style={draw=black, fill=white, minimum width=0.6cm, minimum height=0.42cm, inner sep=0pt},
+  wire/.style={draw=black, line width=0.5pt},
+  bus/.style={draw=black, line width=1pt}]
+  \draw[draw=black!60, fill=black!8, rounded corners=2pt] (0,0.30) rectangle (2.6,5.05);
+  \node[align=center] at (1.3,2.68) {\footnotesize\bfseries Rocket\\[1pt]\footnotesize\bfseries processor core\\[5pt](unchanged)};
+  \draw[draw=black, line width=1pt, fill=white, rounded corners=2pt] (6.0,0) rectangle (14.8,5.45);
+  \node[font=\sffamily\footnotesize\bfseries, anchor=north] at (10.4,5.37) {dot8 coprocessor};
+  \draw[decorate, decoration={brace, amplitude=4pt}, line width=0.5pt] (7.2,4.12) -- (12.0,4.12)
+    node[midway, above=4pt] {each row is one 64-bit register holding eight 8-bit numbers};
+  \foreach \i in {1,...,8} {
+    \pgfmathsetmacro{\xx}{6.9 + 0.6*\i}
+    \node[cell] at (\xx,3.85) {$w_{\i}$};
+    \node at (\xx,3.37) {$\times$};
+    \node[cell] (x\i) at (\xx,2.89) {$x_{\i}$};
+    \draw[wire,->] (x\i.south) -- (\xx,2.25);
+  }
+  \node[anchor=west] at (12.2,3.85) {8 weights (rs1)};
+  \node[anchor=west] at (12.2,3.37) {8 multipliers};
+  \node[anchor=west] at (12.2,2.89) {8 inputs (rs2)};
+  \draw[draw=black, fill=black!8] (7.2,2.25) -- (12.0,2.25) -- (10.2,1.78) -- (9.0,1.78) -- cycle;
+  \node at (9.6,2.02) {adder tree (3 levels)};
+  \node[circle, draw=black, fill=white, inner sep=0pt, minimum size=0.36cm] (add) at (9.6,1.15) {$+$};
+  \node[draw=black, line width=0.8pt, fill=white, minimum width=2.5cm, minimum height=0.46cm] (tot) at (7.75,1.15) {running total (32 bits)};
+  \draw[wire,->] (9.6,1.78) -- (add.north);
+  \draw[wire,->] (add.west) -- (tot.east);
+  \draw[wire,->] (tot.south) -- ++(0,-0.26) -| (add.south);
+  \draw[bus,->] (2.6,4.30) -- (6.0,4.30);
+  \node[above] at (4.3,4.32) {custom-0 instruction};
+  \node[below] at (4.3,4.28) {plus two 64-bit registers};
+  \draw[bus,->] (tot.west) -- (2.6,1.15);
+  \node[above] at (4.3,1.17) {running total (READ)};
+  \node[below] at (4.3,1.13) {once per dot product};
+\end{tikzpicture}}
+\caption{The dot8 coprocessor and where it attaches. One MAC instruction does eight multiply-accumulates.}
+\label{fig:design}
+\end{figure}
+
+Figure~\ref{fig:design} shows the coprocessor (\texttt{hw/Dot8RoCC.v}). It adds three instructions, all on the RISC-V custom-0 opcode, chosen by the funct7 field: CLEAR sets the running total to 0, MAC adds the eight products of its two source registers to the total, and READ returns the total to a core register. The arithmetic is eight signed 8\x8-bit multipliers and a three-level adder tree whose 19-bit result cannot overflow; the 32-bit total is the only state. The coprocessor accepts one instruction per cycle and finishes MAC in that cycle. MAC writes no core register, so the core issues MACs back to back without waiting for a reply. Synthesized with Yosys to generic gates, the coprocessor with the 184 port wires it uses comes to 4,861 cells, 70 of them flip-flops.
+
+C code reaches the instructions through three inline functions in \texttt{sw/dot8.h}, each one \texttt{.insn} line; GCC, the assembler and the linker stay unchanged. A dot product of $n$ numbers becomes one CLEAR, $n/8$ MACs and one READ. In its loop, eight MACs take 6 instructions (two 64-bit loads, MAC, two address steps, the branch) instead of 56.
+
+% ---------- Method ----------
+\section{Method}
+
+\textbf{Processors.} ``Before'' is rocket-chip's standard \texttt{DefaultConfig} (commit \texttt{ece7b9ad}): one in-order, five-stage Rocket core; 16\,KB, 4-way instruction and data caches with 64-byte lines; a data cache that serves one miss at a time and replaces lines at random; and an iterative multiplier that handles 8 bits per cycle and stops early on small operands. ``After'' is the same configuration plus dot8. We generate both with Chisel and firtool and simulate them cycle by cycle in Verilator, with a 16\,MB memory that adds a set delay to every request: 0 and 40 cycles. Unlike our proposal, we use rocket-chip directly instead of Chipyard~\cite{chipyard}; one script installs everything on Linux, macOS and Windows (WSL), and one \texttt{make} runs every test and benchmark.
+
+\textbf{Benchmark.} Each kernel has a plain C version and a dot8 version, both in exact integer arithmetic: DOT, GEMV, GEMM, 3\x3 convolution, an FIR filter, and the digit network. A pass/fail check requires the dot8 answers to match the plain ones bit for bit. The program reads Rocket's cycle and instruction counters around each run and runs each version once untimed first, so caches start warm. Spike, the RISC-V instruction simulator, with a model of dot8, gives a second check of every answer. The program is compiled with \Compiler{} at \texttt{-O2}.
+
+\textbf{A fair comparison.} The two cores run the same program file; one word in it tells the program whether to run the dot8 versions. The program times every plain version first and every dot8 version second, and every register and memory starts at zero. Up to the end of the plain versions, both cores therefore run the same instructions on the same data from the same state, and the plain code takes exactly the same number of cycles on both, at both memory delays (checked for every kernel: \PlainSame). Adding dot8 slows down nothing else.
+
+\textbf{The network.} We trained the 784-128-10 network (ReLU) in floating point on 8,000 MNIST digits~\cite{mnist} from a 10,000-digit public set, then converted it to the integers the C code uses: pixels 0 to 127, 8-bit weights, 32-bit biases, and hidden values $(\text{sum} + b) \gg 11$, clamped to 0 to 127. On the \AccTotal{} held-out digits, the integer network gets \AccRight{} right (\AccInt\%; floating point: \AccFloat\%). The C code gives the same answers as the training script on all \AccTotal{}. The benchmark times layer 1, layer 2 and the whole network on the first held-out digit.
+
+% ---------- Results ----------
+\section{Results}
+
+\begin{table}[t]
+\centering
+\small
+\renewcommand{\arraystretch}{1.05}
+\input{generated/table_results.tex}
+\caption{Cycles on the simulated Rocket. Before: the plain C version on the stock core. After: the dot8 version on the core with dot8. Speedup = fewer instructions \x{} fewer cycles per instruction. Every dot8 answer matched the plain one.}
+\label{tab:results}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{generated/fig_results.pdf}
+\caption{(a) Speedup of every kernel at both memory delays. (b) Each kernel's speedup against how many times fewer instructions it runs. On the line, each instruction takes as many cycles as before.}
+\label{fig:results}
+\end{figure}
+
+Table~\ref{tab:results} and Figure~\ref{fig:results} give the measurements. Every kernel runs faster, by \AllLo\x{} to \AllHi\x; the dot product of 4,096 numbers gains \SpDotL\x. The digit network runs \SpNet\x{} faster per image: layer 1, with 99\% of the MACs, \SpNetA\x{}, and layer 2 \SpNetB\x{}. Both versions predict the same digit. On the trained weights and a real image, the plain layer 1 takes only \DataPct\% fewer cycles than the GEMV of the same shape on random numbers, so the random data of the other kernels gives a fair picture of the timing.
+
+\textbf{Fewer instructions.} Each speedup is the product of two factors (Table~\ref{tab:results}, Figure~\ref{fig:results}b). The first is the instruction count. Our proposal predicted about ten times fewer instructions; the long dot product runs \IrDotL\x{} fewer (\IpmbDotL{} instructions per MAC before, \IpmaDotL{} after). Every dot product also carries fixed costs that dot8 does not shrink: the call, CLEAR, READ, storing the result and the loop setup. Short dot products cannot hide them: GEMM with 16-long rows is two MACs per output, the 8-channel convolution one MAC per filter position, and the 16-tap FIR filter pays one extra group of eight per output (see Problems). These three gain \ShortLo\x{} to \ShortHi\x.
+
+\textbf{Fewer cycles per instruction.} With no extra memory delay, the second factor exceeds 1 for \CrAbove: points above the line in Figure~\ref{fig:results}b. The plain loop waits on the iterative multiplier and averages \CpibDotL{} cycles per instruction on the long dot product. MAC finishes in one cycle; the dot8 loop averages \CpiaDotL, mostly because MAC waits for the load just before it. That turns \IrDotL\x{} fewer instructions into \SpDotL\x{} fewer cycles.
+
+\textbf{Memory.} The data cache holds 16\,KB; layer 1's weights take 100\,KB, so every 64-byte line of weights misses, one miss at a time. The plain version spends most of its time computing and hardly notices. The dot8 version is ten times shorter, so the same misses become a large part of it, and each instruction takes more cycles than before (below the line in Figure~\ref{fig:results}b). With 40 extra cycles per access, the network's speedup falls from \SpNet\x{} to \SpdNet\x{}, while the 4,096-number dot product, whose 8\,KB fits in the cache, keeps \SpdDotL\x{}.
+
+% ---------- Limits ----------
+\section{How Far This Design Can Go}
+
+The coprocessor finishes a MAC every cycle, so the core's instructions set the pace. In a separate measurement on the simulated Rocket (a 4,096-number dot product in the cache), unrolling the dot8 loop and issuing the loads first, a software change only, cuts the cost from 7.1 to 3.6 cycles per eight MACs, about 27\x{} faster than plain C. With the core loading the operands, the floor is about 3 cycles per eight MACs (two loads and one MAC), about 32\x. Two changes to the coprocessor alone, both estimates rather than measurements, go further. Keeping the input vector inside the coprocessor (under 1\,KB for the network) lets both operands of each MAC be weights, 16 MACs per instruction: roughly 60\x. Letting the coprocessor read the data cache itself through the RoCC memory port, 8 bytes per cycle, gives about one cycle per eight MACs: roughly 95\x. For the network, memory sets a harder limit: its roughly 1,600 weight-line misses at about 55 cycles each (with the 40-cycle delay) cap it near 14\x{} however fast the coprocessor is, unless the weights stay on chip or the cache serves several misses at once.
+
+% ---------- Problems ----------
+\section{Problems We Encountered}
+
+\textbf{An unfair comparison at first.} Our first runs showed the plain code taking up to 2.4\% more or fewer cycles on one core than on the other, and up to 7\% with the memory delay, although it never touches dot8. Code placement differed between two separately compiled programs, and with random start values (Chipyard's default) the two designs started their caches and branch predictor in different states. One program, plain versions first, and a zero start state made the plain timings identical to the cycle.
+
+\textbf{Rocket without Chipyard.} Producing Rocket's Verilog needs Chisel, a Scala build tool and firtool at versions that work together; our generator script pins all of them, and a small Verilog harness replaces Chipyard's simulation top.
+
+\textbf{Unaligned data.} Rocket cannot load a 64-bit word from an address that is not a multiple of 8, and most FIR output windows start at such an address. The dot8 FIR keeps eight shifted, zero-padded copies of the taps instead, at the cost of one extra group of eight per output.
+
+% ---------- Group dynamics ----------
+\section{Group Dynamics}
+
+\begin{tabular}{@{}>{\bfseries}l p{0.76\linewidth}@{}}
+Benjamin Datsko & \fillin{fill in} \\
+Angela Li       & \fillin{fill in} \\
+Jordan Jones    & \fillin{fill in} \\
+Tzu-Hsuan Lee   & \fillin{fill in} \\
+Wei-Tung Lai    & \fillin{fill in} \\
+\end{tabular}
+
+% ---------- References ----------
+\vspace{-2pt}
+\renewcommand{\refname}{References}
+\begingroup
+\footnotesize
+\begin{thebibliography}{9}
+\setlength{\itemsep}{0pt}\setlength{\parskip}{0pt}
+\bibitem{jacob} B.~Jacob \emph{et al.}, ``Quantization and training of neural networks for efficient integer-arithmetic-only inference,'' in \emph{Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition}, 2018.
+\bibitem{rocket} K.~Asanovi\'{c} \emph{et al.}, ``The Rocket Chip generator,'' Technical Report UCB/EECS-2016-17, University of California, Berkeley, 2016.
+\bibitem{chipyard} A.~Amid \emph{et al.}, ``Chipyard: Integrated design, simulation, and implementation framework for custom SoCs,'' \emph{IEEE Micro}, volume~40, number~4, pages~10--21, 2020.
+\bibitem{gemmini} H.~Genc \emph{et al.}, ``Gemmini: Enabling systematic deep-learning architecture evaluation via full-stack integration,'' in \emph{Proceedings of the Design Automation Conference}, 2021.
+\bibitem{xpulpnn} A.~Garofalo, G.~Tagliavini, F.~Conti, D.~Rossi, and L.~Benini, ``XpulpNN: Accelerating quantized neural networks on RISC-V processors through ISA extensions,'' in \emph{Proceedings of the Design, Automation and Test in Europe Conference}, 2020.
+\bibitem{mnist} Y.~LeCun, L.~Bottou, Y.~Bengio, and P.~Haffner, ``Gradient-based learning applied to document recognition,'' \emph{Proceedings of the IEEE}, volume~86, number~11, pages~2278--2324, 1998.
+\end{thebibliography}
+\endgroup
+
+\end{document}

@@ -159,11 +159,11 @@ void fir_dot8(const int8_t *x, const int8_t *h, int32_t *y, int n_out, int taps)
 // Neural network: 784 -> 128 (ReLU) -> 10
 // ---------------------------------------------------------------------------
 
-static int8_t mlp_hidden[MLP_HIDDEN] __attribute__((aligned(8)));
 static int32_t mlp_sums[MLP_HIDDEN];
+static int8_t mlp_hidden[MLP_HIDDEN] __attribute__((aligned(8)));
 
 // Bias, rescale back to 8 bits, ReLU. Same code for both versions.
-static void mlp_requantize(const mlp_t *net)
+static void mlp_requantize(const mlp_t *net, int8_t *hidden)
 {
     for (int i = 0; i < MLP_HIDDEN; i++) {
         int32_t v = (mlp_sums[i] + net->b1[i]) >> net->shift;
@@ -173,10 +173,11 @@ static void mlp_requantize(const mlp_t *net)
         if (v > 127) {
             v = 127;
         }
-        mlp_hidden[i] = (int8_t)v;
+        hidden[i] = (int8_t)v;
     }
 }
 
+// Bias, then the index of the largest output. Same code for both versions.
 static int mlp_argmax(const mlp_t *net, int32_t *outputs)
 {
     int best = 0;
@@ -189,18 +190,38 @@ static int mlp_argmax(const mlp_t *net, int32_t *outputs)
     return best;
 }
 
-int mlp_base(const mlp_t *net, const int8_t *image, int32_t *outputs)
+void mlp_layer1_base(const mlp_t *net, const int8_t *image, int8_t *hidden)
 {
     gemv_base(net->w1, image, mlp_sums, MLP_HIDDEN, MLP_IN);
-    mlp_requantize(net);
-    gemv_base(net->w2, mlp_hidden, outputs, MLP_OUT, MLP_HIDDEN);
+    mlp_requantize(net, hidden);
+}
+
+void mlp_layer1_dot8(const mlp_t *net, const int8_t *image, int8_t *hidden)
+{
+    gemv_dot8(net->w1, image, mlp_sums, MLP_HIDDEN, MLP_IN);
+    mlp_requantize(net, hidden);
+}
+
+int mlp_layer2_base(const mlp_t *net, const int8_t *hidden, int32_t *outputs)
+{
+    gemv_base(net->w2, hidden, outputs, MLP_OUT, MLP_HIDDEN);
     return mlp_argmax(net, outputs);
+}
+
+int mlp_layer2_dot8(const mlp_t *net, const int8_t *hidden, int32_t *outputs)
+{
+    gemv_dot8(net->w2, hidden, outputs, MLP_OUT, MLP_HIDDEN);
+    return mlp_argmax(net, outputs);
+}
+
+int mlp_base(const mlp_t *net, const int8_t *image, int32_t *outputs)
+{
+    mlp_layer1_base(net, image, mlp_hidden);
+    return mlp_layer2_base(net, mlp_hidden, outputs);
 }
 
 int mlp_dot8(const mlp_t *net, const int8_t *image, int32_t *outputs)
 {
-    gemv_dot8(net->w1, image, mlp_sums, MLP_HIDDEN, MLP_IN);
-    mlp_requantize(net);
-    gemv_dot8(net->w2, mlp_hidden, outputs, MLP_OUT, MLP_HIDDEN);
-    return mlp_argmax(net, outputs);
+    mlp_layer1_dot8(net, image, mlp_hidden);
+    return mlp_layer2_dot8(net, mlp_hidden, outputs);
 }
