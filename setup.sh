@@ -150,8 +150,10 @@ fi
 TOOLS="${ROCKET_DOT8_TOOLS:-$HOME/.rocket-dot8-tools}"
 MICROMAMBA_URL=https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.10.0-0.tar.bz2
 MICROMAMBA_SHA256=9a97976244929bbae28fb1fae504e74a3e7e6d1932870e3a03321f01b7fbd07b
+# git too: rocket/generate.sh needs a newer git than some servers have
+# (the UMich servers' git has no "git -C").
 HOME_PACKAGES="verilator=5.054 iverilog=13_0 openjdk=17 dtc=1.7.2 yosys=0.69 make=4.4.1
-               gcc=16.2.0 gxx=16.2.0 gcc_linux-riscv64=16.2.0"
+               gcc=16.2.0 gxx=16.2.0 gcc_linux-riscv64=16.2.0 git=2.56.0"
 
 install_home_tools() {
     local env="$TOOLS/env" mamba="$TOOLS/mamba/bin/micromamba" free_kb tmp
@@ -190,7 +192,7 @@ Free some space, or put them on a bigger disk: ROCKET_DOT8_TOOLS=/path/to/folder
             || die "Installing the tools into $env failed (see above)."
     else
         note "installing into $env (several minutes):"
-        note "  Verilator, Icarus Verilog, Java 17, dtc, Yosys, make, GCC, RISC-V GCC"
+        note "  Verilator, Icarus Verilog, Java 17, dtc, Yosys, make, GCC, RISC-V GCC, git"
         "$mamba" create -y -r "$TOOLS/mamba" -p "$env" -c conda-forge --override-channels $HOME_PACKAGES \
             || die "Installing the tools into $env failed (see above)."
     fi
