@@ -17,12 +17,12 @@ The University of Michigan EECS servers, with TSMC 16 nm (`tsmc16.tcl`, the
 default). There, from the repo's top folder:
 
 ```sh
-source hw/load_modules.bash
 make layout
 ```
 
-`load_modules.bash` loads the tools; on those servers they already find the
-university's license servers.
+It loads the tools itself with `hw/load_modules.bash` when they are not on
+the PATH yet; on those servers they already find the university's license
+servers.
 
 ## Somewhere else
 

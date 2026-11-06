@@ -8,17 +8,19 @@ rocket/.work/
 rocket/generated/*
 !rocket/generated/README.md
 
-# What make writes into results/. To keep a run, commit it on purpose:
-#   git add -f results/summary.md results/*.csv
+# What make writes into results/: summary.md and the CSVs are committed, so
+# everyone sees the latest numbers; the full logs stay out.
 results/logs/
-results/summary.md
-results/*.csv
 
-# Synthesis and layout output (TSMC 16 nm data: keep it out of git)
+# Synthesis and layout output (make layout) is committed: the GDS, netlists,
+# SDF/SDC, reports and the layout picture. Kept out: the tools' scratch
+# folders, the logs, and Innovus's saved databases (hundreds of MB).
 hw/synth/work_*/
-hw/synth/results_*/
 hw/apr/work_*/
-hw/apr/results_*/
+hw/synth/results_*/*.log
+hw/apr/results_*/*.log
+hw/apr/results_*/*/dbsave/
+hw/apr/results_*/*/*_placed_res/
 hw/apr/generic_flow/mmmc_view*
 
 # Downloaded by tools/mnist/train.py

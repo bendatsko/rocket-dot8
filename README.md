@@ -18,11 +18,11 @@ The tools are the standard ones: **Verilator** and **Icarus Verilog** for simula
 | Rocket simulation in Verilator (`rocket/`), before and after | Done. Runs on macOS and on Windows (WSL); two teammates' computers gave identical numbers. |
 | Before/after cycle counts on Rocket | Done: about 13x faster on long dot products, about 10x on the digit-recognition network, per layer and per image. See [Results](#results). |
 | Final report (`report/`) and slides | Written from the results. The report's Group Dynamics section needs each person's part. |
-| Synthesis and layout (`make synth`, `make apr`), an extra for the end | Scripts written from Ben's Cerberus supervisor flow, set up for TSMC 16 nm on the University of Michigan servers; other process kits plug in. Not run yet. See [Synthesis and layout](#synthesis-and-layout). |
+| Synthesis and layout (`make synth`, `make apr`), an extra for the end | Synthesis ran on the University of Michigan server (TSMC 16 nm): 951 µm², meets 1 GHz. Place and route: not run yet. See [Synthesis and layout](#synthesis-and-layout). |
 
 ## Setup (once per computer)
 
-**macOS or Linux** (Ubuntu, Debian, Fedora, Arch):
+**macOS or Linux** (Ubuntu, Debian, Fedora, Arch, and the University of Michigan servers):
 
 ```sh
 git clone https://github.com/bendatsko/rocket-dot8.git
@@ -42,6 +42,8 @@ chmod a+x setup.sh
 
 The first run takes roughly 30 to 60 minutes; building Spike and making the Rocket Verilog are the slow parts. Running it again is quick, because it skips anything already done.
 
+**On a shared server without sudo**, such as the University of Michigan EECS servers, the same `./setup.sh` works without a password: it can't install packages there, so it puts the tools in your home folder instead (`~/.rocket-dot8-tools`, about 4.5 GB), from conda-forge's prebuilt packages: Verilator, Icarus Verilog, Java 17, dtc, Yosys, GCC and a RISC-V GCC (GCC 16.2). `make` finds them there by itself; nothing else on the server changes. On the UMich servers it also loads the chip-layout tool modules (`hw/load_modules.bash`). If your home folder is short on space, put the tools elsewhere: `ROCKET_DOT8_TOOLS=/path/to/folder ./setup.sh`, and run `make` with the same `ROCKET_DOT8_TOOLS`.
+
 ## Running everything: `make`
 
 From the repo's top folder:
@@ -50,7 +52,7 @@ From the repo's top folder:
 make
 ```
 
-That runs every test, then every benchmark, and writes the results for the report:
+That runs every test, then every benchmark, and writes the results for the report. It does not do the chip layout; that is `make layout` (see [Synthesis and layout](#synthesis-and-layout)).
 
 | File | What is in it |
 |---|---|
@@ -61,7 +63,7 @@ That runs every test, then every benchmark, and writes the results for the repor
 | `results/spike.csv` | Instruction counts from Spike |
 | `results/logs/` | The full output of every step |
 
-The screen shows one line per step (PASS, FAIL or SKIPPED), then the before/after tables, then at the end anything that was skipped and why. A failed step shows the end of its log. The last step, the chip layout, is an extra that needs licensed tools; on a computer without them it says SKIPPED and why (see [Synthesis and layout](#synthesis-and-layout)).
+The screen shows one line per step (PASS, FAIL or SKIPPED), then the before/after tables, then at the end anything that was skipped and why. A failed step shows the end of its log.
 
 If a file the Rocket Verilog is made from has changed (`hw/Dot8RoCC.v`, `rocket/Dot8Config.scala`), `make` makes the Verilog again first.
 
@@ -69,7 +71,15 @@ Settings go on the `make` line, for example `make LATENCIES="0 20 80"`: `LATENCI
 
 Other targets: `make check` runs only the tests (about a minute), `make results` only the benchmarks and tables, `make rocket-verilog` only remakes `rocket/generated/` if it is out of date, `make synth`, `make apr` and `make layout` do the chip layout (licensed tools only), and `make help` lists them all.
 
-Nothing `make` or `setup.sh` writes is committed to git (see `.gitignore`). To keep a set of results in the repo, add it on purpose: `git add -f results/summary.md results/*.csv`.
+Cleaning up:
+
+| Command | Deletes | Keeps |
+|---|---|---|
+| `make clean` | builds, benchmark results (`results/`) | the Rocket Verilog (minutes to remake), the chip layout output |
+| `make layout-clean` | the chip layout output | everything else |
+| `make nuke` | everything that is not source: all of the above, the Rocket Verilog and rocket-chip's downloads, LaTeX and Python leftovers | only the source. Then `make` remakes everything except the layout. |
+
+What git keeps: the source, `results/summary.md` and the CSVs (so everyone sees the latest numbers), and the chip layout output (see [Synthesis and layout](#synthesis-and-layout)). It leaves out the builds, the logs, the Rocket Verilog (`rocket/generated/`, remade on each computer) and rocket-chip's downloads (see `.gitignore`).
 
 ## Before and after
 
@@ -167,19 +177,17 @@ It needs three things that an ordinary computer does not have:
 
 - **Synopsys Design Compiler** (synthesis) and **Cadence Innovus** (place and route), with licenses.
 - **A process kit (PDK):** the standard-cell libraries and layer rules of a real process.
-- **Ali's APR driver** from the Cerberus supervisor flow (see below).
+- **Ali's APR driver** from the Cerberus supervisor flow, in `hw/apr/generic_flow/`.
 
-On a computer without the tools, `make synth`, `make apr` and `make layout` say that the tools or their licenses are missing and stop, and `make` marks this step SKIPPED.
+On a computer without the tools, `make synth`, `make apr` and `make layout` say that the tools or their licenses are missing and stop.
 
 **On the University of Michigan servers** (what it is set up for: TSMC 16 nm, typical corner, 0.8 V, 1 GHz clock, the same kit and flow as Ben's Cerberus supervisor chip), from the repo's top folder:
 
 ```sh
-source hw/load_modules.bash
-cp <supervisor checkout>/apr/generic_flow/*.tcl hw/apr/generic_flow/
 make layout
 ```
 
-`load_modules.bash` loads the tools; on those servers they already find the university's license servers. The `cp` is needed once: three of the APR driver's four files were not in the supervisor archive this was set up from (see `hw/apr/generic_flow/README.md`).
+It loads the tool modules itself (`hw/load_modules.bash`) when Design Compiler or Innovus is not on the PATH yet; on those servers the tools already find the university's license servers. If it still says the tools are missing, run `eecstokens` and `aklog`, then try again.
 
 **Anywhere else with the tools.** The kit and the license servers are settings:
 
@@ -198,9 +206,11 @@ What gets laid out is `dot8_block` (`hw/dot8_block.v`): `Dot8RoCC` exactly as it
 | `make synth` | `hw/synth/results_<PDK>/dot8_block.syn.v` (netlist), `.sdc`, `.sdf`, and `.syn.rpt` (area, power, cells, timing). Area and the worst path also print on screen. |
 | `make apr` | `hw/apr/results_<PDK>/dot8_block/`: the GDS, netlists, `reports/` (timing, gate count, DRC, connectivity) and `dot8_block.layout.gif`, a picture of the finished block. The picture needs a display, so run it from a VNC session. |
 
-`make apr` fails unless Innovus's routing, geometry and connectivity checks come out clean. None of this output goes into git: foundry kit data is under a non-disclosure agreement. `make apr BLOCK_ASPECT=2` makes the die twice as wide as tall.
+`make apr` fails unless Innovus's routing, geometry and connectivity checks come out clean. `make apr BLOCK_ASPECT=2` makes the die twice as wide as tall.
 
-These scripts have not run yet. They were written from the supervisor flow's scripts, and everything that could be checked without the tools was: the scripts run start to finish with stand-in tool commands and a stand-in kit, the make targets were tried with stand-in tools (including a failed license), and `dot8_block` computed a known dot product correctly in Icarus Verilog. Expect small fixes on the first real run.
+This output is committed to git, so everyone can open the GDS in KLayout and read the reports: everything in `hw/synth/results_<PDK>/` and `hw/apr/results_<PDK>/`, except the logs and Innovus's saved databases (`dbsave/`, hundreds of MB). The GDS and the netlists hold TSMC 16 nm library data, so keep the repository private.
+
+**First synthesis run** (November 6, 2026, University of Michigan server, TSMC 16 nm, typical corner, 0.8 V, 25 °C): 951.0 µm² of cells, 2,052 cells of which 70 are flip-flops, and the 1 GHz clock met with 0.25 ns of clock uncertainty (worst slack 0.00 ns, on the path from the `rs1` operand through the multipliers and adder tree to the running total). Place and route has not run yet: the APR scripts have run start to finish only with stand-in tool commands and a stand-in kit (with the real driver classes), so expect small fixes on the first real run.
 
 On any computer, `make -C hw gates` gives a quick generic gate count of the same block with Yosys (about 4,900 gates and 70 flip-flops).
 
@@ -333,7 +343,8 @@ hw/dot8_block.v          the coprocessor with only the pins it uses, for synthes
 hw/synth/                Design Compiler scripts
 hw/apr/                  Innovus scripts and the APR driver
 hw/pdk/                  one settings file per process kit (tsmc16.tcl, template.tcl)
-hw/load_modules.bash     loads Design Compiler and Innovus on the University of Michigan servers
+hw/load_modules.bash     loads Design Compiler, Innovus and Calibre on the University of Michigan servers
+                         (setup.sh and make layout source it there)
 sw/                      benchmark, kernels, dot8.h, and rt/ (runtime for RISC-V)
 sw/mnist_net.h           the digit network's trained weights and 10 test digits (made by tools/mnist/train.py)
 tools/mnist/train.py     trains the digit network and writes sw/mnist_net.h
@@ -397,7 +408,8 @@ Put your name next to anything you take. The final report needs a "Group Dynamic
 - [ ] Split the multiply and the add into two clock cycles if synthesis shows the unit is too slow
 
 **Extras at the end**
-- [ ] Ben: `make layout` on the university server (area, timing, power, and a layout picture for the slides)
+- [x] Ben: `make synth` on the university server (951 µm², meets 1 GHz)
+- [ ] Ben: `make apr` on the university server (the GDS, and a layout picture for the slides)
 
 **Final**
 - [ ] Presentation (slides written; decide who presents which part)

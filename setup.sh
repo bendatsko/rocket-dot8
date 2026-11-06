@@ -26,6 +26,14 @@
 # Supported: Ubuntu/Debian (apt), Fedora (dnf), Arch/Manjaro (pacman),
 # macOS (Homebrew; installed if missing). Asks for your password (sudo) to
 # install packages.
+#
+# Shared Linux servers where you cannot install packages (no sudo), such as
+# the University of Michigan EECS servers: everything goes into your home
+# folder instead, from conda-forge's prebuilt packages, with no sudo. That
+# takes about 4 GB, in ~/.rocket-dot8-tools (another folder: set
+# ROCKET_DOT8_TOOLS before running this, and when running make). "make"
+# finds the tools there by itself. On the UMich servers this script also
+# loads the chip-layout tool modules (hw/load_modules.bash).
 
 set -euo pipefail
 
@@ -73,28 +81,35 @@ add_to_shell_startup() {
 
 # --- Which system is this? -------------------------------------------------
 
+# A module system (the "module" command) means a shared server, such as the
+# University of Michigan EECS servers.
+HAVE_MODULES=0
+if type module >/dev/null 2>&1 || [ -n "${MODULESHOME:-}" ] \
+   || [ -f /usr/share/Modules/init/bash ] || [ -f /etc/profile.d/modules.sh ] \
+   || [ -f /usr/share/lmod/lmod/init/bash ]; then
+    HAVE_MODULES=1
+fi
+
 OS="$(uname -s)"
 case "$OS" in
     Darwin) PM=brew ;;
     Linux)
-        if have apt-get; then PM=apt
+        # Packages need root or sudo. On a shared server, or without sudo,
+        # the tools go into the home folder instead (PM=home, below).
+        if [ "$HAVE_MODULES" = 1 ] || { [ "$(id -u)" -ne 0 ] && ! have sudo; }; then PM=home
+        elif have apt-get; then PM=apt
         elif have dnf; then PM=dnf
         elif have pacman; then PM=pacman
-        else
-            die "No supported package manager found (apt, dnf, pacman).
-Install these yourself, then run ./setup.sh --no-check to verify:
-  Verilator 5, Icarus Verilog, a RISC-V GCC (riscv64-*-gcc), make, gcc/g++, git, python3"
+        else PM=home
         fi ;;
     *) die "This script is for Linux and macOS. On Windows, run setup.bat." ;;
 esac
 
-if [ "$PM" != brew ]; then
+if [ "$PM" != brew ] && [ "$PM" != home ]; then
     if [ "$(id -u)" -eq 0 ]; then
         SUDO=""
-    elif have sudo; then
-        SUDO="sudo"
     else
-        die "sudo is not installed and you are not root, so packages cannot be installed."
+        SUDO="sudo"
     fi
 fi
 
@@ -103,7 +118,91 @@ if [ "$OS" = Linux ] && grep -qi microsoft /proc/version 2>/dev/null; then
     IN_WSL=1
 fi
 
-say "System: $OS, package manager: $PM$( [ $IN_WSL = 1 ] && echo ', inside WSL (Windows)')"
+if [ "$PM" = home ]; then
+    say "System: $OS, no package installs here: the tools go into your home folder"
+else
+    say "System: $OS, package manager: $PM$( [ $IN_WSL = 1 ] && echo ', inside WSL (Windows)')"
+fi
+
+# --- University of Michigan servers: chip-layout tool modules ----------------
+# Design Compiler, Innovus and Calibre, for "make layout" (which also loads
+# them by itself). Loaded here so the check at the end shows them.
+
+if [ "$HAVE_MODULES" = 1 ] && [ -f "$HERE/hw/load_modules.bash" ]; then
+    say "Loading the chip-layout tool modules (hw/load_modules.bash)"
+    set +eu
+    # shellcheck disable=SC1091
+    source "$HERE/hw/load_modules.bash"
+    modules_rc=$?
+    set -eu
+    if [ "$modules_rc" != 0 ] || ! have dc_shell; then
+        note "The modules did not load. If you are on the UMich servers, run eecstokens"
+        note "and aklog, then ./setup.sh again. Only make layout needs them."
+    fi
+fi
+
+# --- No package installs: tools into the home folder -------------------------
+# conda-forge's prebuilt packages, installed with micromamba (one program,
+# no sudo, no system changes). Versions are pinned to the ones this project
+# was tested with. Nothing outside $TOOLS changes; delete that folder to
+# remove them all.
+
+TOOLS="${ROCKET_DOT8_TOOLS:-$HOME/.rocket-dot8-tools}"
+MICROMAMBA_URL=https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.10.0-0.tar.bz2
+MICROMAMBA_SHA256=9a97976244929bbae28fb1fae504e74a3e7e6d1932870e3a03321f01b7fbd07b
+HOME_PACKAGES="verilator=5.054 iverilog=13_0 openjdk=17 dtc=1.7.2 yosys=0.69 make=4.4.1
+               gcc=16.2.0 gxx=16.2.0 gcc_linux-riscv64=16.2.0"
+
+install_home_tools() {
+    local env="$TOOLS/env" mamba="$TOOLS/mamba/bin/micromamba" free_kb tmp
+    [ "$(uname -m)" = x86_64 ] || die "Installing into the home folder works on x86-64 Linux only (this is $(uname -m))."
+    for t in curl tar bzip2 git make; do
+        have "$t" || die "$t is missing, and this script cannot install it without sudo."
+    done
+    mkdir -p "$TOOLS"
+    if [ ! -x "$env/bin/verilator" ]; then
+        free_kb="$(df -Pk "$TOOLS" | awk 'NR==2 {print $4}')"
+        if [ -n "$free_kb" ] && [ "$free_kb" -lt 4500000 ]; then
+            die "The tools need about 4.5 GB in $TOOLS, but only $((free_kb / 1024)) MB is free there.
+Free some space, or put them on a bigger disk: ROCKET_DOT8_TOOLS=/path/to/folder ./setup.sh
+(then run make with the same ROCKET_DOT8_TOOLS)."
+        fi
+    fi
+    if [ ! -x "$mamba" ]; then
+        note "downloading micromamba (the installer) from conda-forge"
+        tmp="$(mktemp -d)"
+        curl -fsSL "$MICROMAMBA_URL" -o "$tmp/micromamba.tar.bz2"
+        if have sha256sum; then
+            echo "$MICROMAMBA_SHA256  $tmp/micromamba.tar.bz2" | sha256sum -c - >/dev/null \
+                || die "The micromamba download does not match its checksum."
+        fi
+        mkdir -p "$TOOLS/mamba"
+        tar -xjf "$tmp/micromamba.tar.bz2" -C "$TOOLS/mamba" bin/micromamba
+        rm -rf "$tmp"
+    fi
+    # shellcheck disable=SC2086
+    if [ -d "$env/conda-meta" ]; then
+        "$mamba" install -y -r "$TOOLS/mamba" -p "$env" -c conda-forge --override-channels $HOME_PACKAGES
+    else
+        note "installing into $env (several minutes):"
+        note "  Verilator, Icarus Verilog, Java 17, dtc, Yosys, make, GCC, RISC-V GCC"
+        "$mamba" create -y -r "$TOOLS/mamba" -p "$env" -c conda-forge --override-channels $HOME_PACKAGES
+    fi
+    "$mamba" clean -a -y -r "$TOOLS/mamba" >/dev/null 2>&1 || true
+    # conda-forge's RISC-V GCC is named riscv64-conda-linux-gnu-gcc. The
+    # benchmark Makefile looks for riscv64-linux-gnu-gcc (the same kind of
+    # compiler) among others, so give it that name too.
+    for t in gcc objcopy objdump; do
+        ln -sf "riscv64-conda-linux-gnu-$t" "$env/bin/riscv64-linux-gnu-$t"
+    done
+    export PATH="$env/bin:$PATH"
+    hash -r
+}
+
+if [ "$PM" = home ]; then
+    say "Installing the tools into $TOOLS"
+    install_home_tools
+fi
 
 # --- Package-manager helpers -----------------------------------------------
 
@@ -178,6 +277,7 @@ fi
 
 # --- The tools everyone needs ----------------------------------------------
 
+if [ "$PM" != home ]; then
 say "Installing the basic tools"
 pm_update
 case "$PM" in
@@ -198,6 +298,7 @@ case "$PM" in
         pm_install verilator icarus-verilog riscv64-elf-gcc
         ;;
 esac
+fi
 
 # --- Verilator 5 -----------------------------------------------------------
 # Rocket's simulation and the testbench need Verilator 5. Older systems
@@ -207,7 +308,7 @@ verilator_major() {
     verilator --version 2>/dev/null | awk '{print $2}' | cut -d. -f1
 }
 
-if [ "$BUILD_VERILATOR" = 0 ] && have verilator && [ "$(verilator_major)" -ge 5 ] 2>/dev/null; then
+if [ "$PM" = home ] || { [ "$BUILD_VERILATOR" = 0 ] && have verilator && [ "$(verilator_major)" -ge 5 ] 2>/dev/null; }; then
     :
 elif [ "$PM" = brew ]; then
     die "Homebrew's Verilator is not version 5 or newer: $(verilator --version 2>&1 | head -1)"
@@ -235,6 +336,7 @@ fi
 
 # --- Yosys, dtc, Java --------------------------------------------------------
 
+if [ "$PM" != home ]; then
 say "Installing Yosys, dtc and Java"
 pm_install yosys
 case "$PM" in
@@ -258,6 +360,7 @@ if [ "$PM" = brew ] || ! java_ok; then
             add_to_shell_startup "export PATH=\"$(brew --prefix openjdk@17)/bin:\$PATH\""
             ;;
     esac || die "no Java package found"
+fi
 fi
 
 # --- Spike -------------------------------------------------------------------
