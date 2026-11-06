@@ -685,12 +685,17 @@ oo::class create APRDriver {
         setAnalysisMode -cppr both -analysisType onChipVariation
         setExtractRCMode -engine preRoute
         extractRC
-        # ccopt create clock shielding route types and rules
-        add_ndr -name R_CTS_1W2S -spacing_multiplier [list ${MIN_ROUTING_LAYER}:${MAX_ROUTING_LAYER} 2]
-        create_route_type -name clk_top_rule -non_default_rule R_CTS_1W2S -top_preferred_layer [lindex $clk_top_preferred_layers 1] -bottom_preferred_layer [lindex $clk_top_preferred_layers 0] -shield_side both_side -shield_net VSS
-        create_route_type -name clk_trunk_rule -non_default_rule R_CTS_1W2S -top_preferred_layer [lindex $clk_trunk_preferred_layers 1] -bottom_preferred_layer [lindex $clk_trunk_preferred_layers 0]
-        add_ndr -name R_CTS_1W1S 
-        create_route_type -name clk_leaf_rule -non_default_rule R_CTS_1W1S -top_preferred_layer [lindex $clk_leaf_preferred_layers 1] -bottom_preferred_layer [lindex $clk_leaf_preferred_layers 0]
+        # ccopt clock route types: preferred layers only.
+        # rocket-dot8 change: the double-spacing rule (R_CTS_1W2S) and the VSS
+        # shielding are gone. This flow never exercised them before (its
+        # clock_opt_design built no tree, see below); the first run with a
+        # real clock tree left 29 routing DRC errors on the clock wires
+        # (M5 span-length spacing, VIA2 enclosure, colour, end-of-line) that
+        # the repair passes could not clear. The clock now routes with the
+        # same rules as every other net, on its preferred layers.
+        create_route_type -name clk_top_rule   -top_preferred_layer [lindex $clk_top_preferred_layers 1]   -bottom_preferred_layer [lindex $clk_top_preferred_layers 0]
+        create_route_type -name clk_trunk_rule -top_preferred_layer [lindex $clk_trunk_preferred_layers 1] -bottom_preferred_layer [lindex $clk_trunk_preferred_layers 0]
+        create_route_type -name clk_leaf_rule  -top_preferred_layer [lindex $clk_leaf_preferred_layers 1]  -bottom_preferred_layer [lindex $clk_leaf_preferred_layers 0]
         # ccopt options
         set_ccopt_mode -cts_opt_priority insertion_delay \
                 -cts_opt_type full \
@@ -718,8 +723,6 @@ oo::class create APRDriver {
         set ccopt_effort [validate_literal $ccopt_effort [list high medium]]
         set_ccopt_effort -$ccopt_effort
         # this is an automatic feature in some (newer) versions of innovus
-        puts "APRDriver, run_cts has configured \"set_ccopt_property route_type_autotrim false\". If this causes issues for your version of Innovus, then comment this line in APRDriver run_cts method."
-        set_ccopt_property route_type_autotrim false
         # ccopt spec
         create_ccopt_clock_tree_spec -file ccopt.spec
         source ccopt.spec
