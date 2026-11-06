@@ -1,0 +1,141 @@
+Ignoring AAE DB Resetting ...
+Updating timing graph...
+  
+  Leaving CCOpt scope - BuildTimeGraph...
+AAE_INFO: opIsDesignInPostRouteState() is 0
+#################################################################################
+# Design Stage: PreRoute
+# Design Name: dot8_block
+# Design Mode: 16nm
+# Analysis Mode: MMMC OCV 
+# Parasitics Mode: No SPEF/RCDB 
+# Signoff Settings: SI Off 
+#################################################################################
+Start delay calculation (fullDC) (8 T). (MEM=4686.9)
+Total number of fetched objects 2621
+AAE_INFO: Total number of nets for which stage creation was skipped for all views 0
+End delay calculation. (MEM=5017.39 CPU=0:00:00.5 REAL=0:00:00.0)
+End delay calculation (fullDC). (MEM=5017.39 CPU=0:00:00.6 REAL=0:00:00.0)
+  Leaving CCOpt scope - BuildTimeGraph done. (took cpu=0:00:00.9 real=0:00:00.3)
+Updating timing graph done.
+Updating latch analysis...
+  Leaving CCOpt scope - Updating latch analysis...
+  Leaving CCOpt scope - Updating latch analysis done. (took cpu=0:00:00.1 real=0:00:00.0)
+Updating latch analysis done.
+Clock tree timing engine global stage delay update for delay_typical:both.early...
+Clock tree timing engine global stage delay update for delay_typical:both.early done. (took cpu=0:00:00.0 real=0:00:00.0)
+Clock tree timing engine global stage delay update for delay_typical:both.late...
+Clock tree timing engine global stage delay update for delay_typical:both.late done. (took cpu=0:00:00.0 real=0:00:00.0)
+
+Skew Group Structure:
+=====================
+
+------------------------------------------------------------------------------------
+Skew Group                       Sources    Constrained Sinks    Unconstrained Sinks
+------------------------------------------------------------------------------------
+clock/constraint_mode_typical       1              70                     0
+------------------------------------------------------------------------------------
+
+Skew Group Summary:
+===================
+
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+Timing Corner               Skew Group                       ID Target    Min ID    Max ID    Avg ID    Std.Dev. ID    Skew Target Type    Skew Target    Skew     Skew window occupancy
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+delay_typical:both.early    clock/constraint_mode_typical        -        0.022     0.066     0.054        0.011       ignored                  -         0.043              -
+delay_typical:both.late     clock/constraint_mode_typical    *0.100       0.022     0.066     0.054        0.011       explicit             0.100         0.043    100% {0.022, 0.066}
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+* - indicates that target was not met.
+
+Skew Group Min/Max path pins:
+=============================
+
+-------------------------------------------------------------------------------------------------
+Timing Corner               Skew Group                       Min ID    PathID    Max ID    PathID
+-------------------------------------------------------------------------------------------------
+delay_typical:both.early    clock/constraint_mode_typical    0.022       1       0.066       2
+-    min coprocessor_reply_valid_reg/CP
+-    max coprocessor_total_reg_0_/CP
+delay_typical:both.late     clock/constraint_mode_typical    0.022       3       0.066       4
+-    min coprocessor_reply_valid_reg/CP
+-    max coprocessor_total_reg_0_/CP
+-------------------------------------------------------------------------------------------------
+
+Timing for timing corner delay_typical:both.early, min clock_path:
+==================================================================
+
+PathID    : 1
+Path type : skew group clock/constraint_mode_typical (path 1 of 1)
+Start     : clock
+End       : coprocessor_reply_valid_reg/CP
+Delay     : 0.022
+
+--------------------------------------------------------------------------------------------------------
+Name  Lib cell             Event  Incr   Arrival  Slew   Cap    Location        Distance  Fanout  Status
+                                  (ns)   (ns)     (ns)   (pF)                   (um)              
+-- Clockpath trace -------------------------------------------------------------------------------------
+clock
+-     -                    rise   -       0.000   0.150  0.056  (0.000,0.050)   -           70    
+coprocessor_reply_valid_reg/CP
+-     DFCNQD2BWP16P90ULVT  rise   0.022   0.022   0.167  -      (9.260,20.016)   29.226   -       
+--------------------------------------------------------------------------------------------------------
+
+Timing for timing corner delay_typical:both.early, max clock_path:
+==================================================================
+
+PathID    : 2
+Path type : skew group clock/constraint_mode_typical (path 1 of 1)
+Start     : clock
+End       : coprocessor_total_reg_0_/CP
+Delay     : 0.066
+
+---------------------------------------------------------------------------------------------------
+Name  Lib cell       Event  Incr   Arrival  Slew   Cap    Location         Distance  Fanout  Status
+                            (ns)   (ns)     (ns)   (pF)                    (um)              
+-- Clockpath trace --------------------------------------------------------------------------------
+clock
+-     -              rise   -       0.000   0.150  0.056  (0.000,0.050)    -           70    
+coprocessor_total_reg_0_/CP
+-     DFQD0BWP16P90  rise   0.066   0.066   0.181  -      (48.230,39.600)   87.780   -       
+---------------------------------------------------------------------------------------------------
+
+Timing for timing corner delay_typical:both.late, min clock_path:
+=================================================================
+
+PathID    : 3
+Path type : skew group clock/constraint_mode_typical (path 1 of 1)
+Start     : clock
+End       : coprocessor_reply_valid_reg/CP
+Delay     : 0.022
+
+--------------------------------------------------------------------------------------------------------
+Name  Lib cell             Event  Incr   Arrival  Slew   Cap    Location        Distance  Fanout  Status
+                                  (ns)   (ns)     (ns)   (pF)                   (um)              
+-- Clockpath trace -------------------------------------------------------------------------------------
+clock
+-     -                    rise   -       0.000   0.150  0.056  (0.000,0.050)   -           70    
+coprocessor_reply_valid_reg/CP
+-     DFCNQD2BWP16P90ULVT  rise   0.022   0.022   0.167  -      (9.260,20.016)   29.226   -       
+--------------------------------------------------------------------------------------------------------
+
+Timing for timing corner delay_typical:both.late, max clock_path:
+=================================================================
+
+PathID    : 4
+Path type : skew group clock/constraint_mode_typical (path 1 of 1)
+Start     : clock
+End       : coprocessor_total_reg_0_/CP
+Delay     : 0.066
+
+---------------------------------------------------------------------------------------------------
+Name  Lib cell       Event  Incr   Arrival  Slew   Cap    Location         Distance  Fanout  Status
+                            (ns)   (ns)     (ns)   (pF)                    (um)              
+-- Clockpath trace --------------------------------------------------------------------------------
+clock
+-     -              rise   -       0.000   0.150  0.056  (0.000,0.050)    -           70    
+coprocessor_total_reg_0_/CP
+-     DFQD0BWP16P90  rise   0.066   0.066   0.181  -      (48.230,39.600)   87.780   -       
+---------------------------------------------------------------------------------------------------
+
+
