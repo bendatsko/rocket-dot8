@@ -60,5 +60,6 @@ results from different kits never mix.
 |---|---|
 | `<PDK>.tcl` | `hw/synth/pdk.syn.tcl` (for Design Compiler) and `hw/apr/dot8.apr.tcl` (for Innovus) |
 
-Synthesis and layout output is never committed to git: a foundry kit's
-data is usually under a non-disclosure agreement.
+Synthesis and layout output is committed to git, so the team can open the
+GDS in KLayout. It holds the foundry kit's library data, which is usually
+under a non-disclosure agreement, so keep the repository private.

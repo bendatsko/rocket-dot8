@@ -33,7 +33,6 @@
 
 \input{generated/numbers.tex}
 \newcommand{\x}{$\times$}
-\newcommand{\fillin}[1]{\textcolor{red}{[#1]}}
 
 \begin{document}
 
@@ -42,7 +41,7 @@
   {\LARGE\bfseries Accelerating Neural-Network Inference with a\\[2pt]
    Custom Coprocessor on the RISC-V Rocket Core\par}
   \vspace{7pt}
-  {\normalsize Angela Li \quad Benjamin Datsko \quad Jordan Jones \quad Tzu-Hsuan Lee \quad Wei-Tung Lai\par}
+  {\normalsize Benjamin Datsko \quad Angela Li \quad Jordan Jones \quad Tzu-Hsuan Lee \quad Wei-Tung Lai\par}
   \vspace{2pt}
   {\small\color{black!70} Final Report \,\textperiodcentered\, EECS 573, Fall 2026 \,\textperiodcentered\, University of Michigan\par}
 \end{center}
@@ -104,7 +103,7 @@ Small embedded processors run \emph{quantized} neural networks, with 8-bit weigh
 \label{fig:design}
 \end{figure}
 
-Figure~\ref{fig:design} shows the coprocessor (\texttt{hw/Dot8RoCC.v}). It adds three instructions, all on the RISC-V custom-0 opcode, chosen by the funct7 field: CLEAR sets the running total to 0, MAC adds the eight products of its two source registers to the total, and READ returns the total to a core register. The arithmetic is eight signed 8\x8-bit multipliers and a three-level adder tree whose 19-bit result cannot overflow; the 32-bit total is the only state. The coprocessor accepts one instruction per cycle and finishes MAC in that cycle. MAC writes no core register, so the core issues MACs back to back without waiting for a reply. Synthesized with Yosys to generic gates, the coprocessor with the 184 port wires it uses comes to 4,861 cells, 70 of them flip-flops.
+Figure~\ref{fig:design} shows the coprocessor (\texttt{hw/Dot8RoCC.v}). It adds three instructions, all on the RISC-V custom-0 opcode, chosen by the funct7 field: CLEAR sets the running total to 0, MAC adds the eight products of its two source registers to the total, and READ returns the total to a core register. The arithmetic is eight signed 8\x8-bit multipliers and a three-level adder tree whose 19-bit result cannot overflow; the 32-bit total is the only state. The coprocessor accepts one instruction per cycle and finishes MAC in that cycle. MAC writes no core register, so the core issues MACs back to back without waiting for a reply. In TSMC 16\,nm (typical corner, 0.8\,V), Design Compiler turns the coprocessor, with the 184 port wires it uses, into 951\,$\mu$m$^2$ of logic (2,052 cells, 70 of them flip-flops) that meets a 1\,GHz clock. After a first place and route in Innovus, the block measures 3,141\,$\mu$m$^2$ and misses 1\,GHz by 13\,ps, with 91 DRC errors still to fix, where a power stripe sat on the edge of the core and two pins met at a corner.
 
 C code reaches the instructions through three inline functions in \texttt{sw/dot8.h}, each one \texttt{.insn} line; GCC, the assembler and the linker stay unchanged. A dot product of $n$ numbers becomes one CLEAR, $n/8$ MACs and one READ. In its loop, eight MACs take 6 instructions (two 64-bit loads, MAC, two address steps, the branch) instead of 56.
 
@@ -144,12 +143,12 @@ Table~\ref{tab:results} and Figure~\ref{fig:results} give the measurements. Ever
 
 \textbf{Fewer cycles per instruction.} With no extra memory delay, the second factor exceeds 1 for \CrAbove: points above the line in Figure~\ref{fig:results}b. The plain loop waits on the iterative multiplier and averages \CpibDotL{} cycles per instruction on the long dot product. MAC finishes in one cycle; the dot8 loop averages \CpiaDotL, mostly because MAC waits for the load just before it. That turns \IrDotL\x{} fewer instructions into \SpDotL\x{} fewer cycles.
 
-\textbf{Memory.} The data cache holds 16\,KB; layer 1's weights take 100\,KB, so every 64-byte line of weights misses, one miss at a time. The plain version spends most of its time computing and hardly notices. The dot8 version is ten times shorter, so the same misses become a large part of it, and each instruction takes more cycles than before (below the line in Figure~\ref{fig:results}b). With 40 extra cycles per access, the network's speedup falls from \SpNet\x{} to \SpdNet\x{}, while the 4,096-number dot product, whose 8\,KB fits in the cache, keeps \SpdDotL\x{}.
+\textbf{Memory.} The data cache holds 16\,KB; layer 1's weights take 100\,KB, so every 64-byte line of weights misses, one miss at a time. The plain version spends most of its time computing and hardly notices. The dot8 version is nine times shorter, so the same misses become a large part of it, and each instruction takes more cycles than before (below the line in Figure~\ref{fig:results}b): even with no extra delay, layer 1's dot8 version averages \CpiaNetA{} cycles per instruction against the plain version's \CpibNetA. With 40 extra cycles per access, the network's speedup falls from \SpNet\x{} to \SpdNet\x{}, while the 4,096-number dot product, whose 8\,KB fits in the cache, keeps \SpdDotL\x{}.
 
 % ---------- Limits ----------
 \section{How Far This Design Can Go}
 
-The coprocessor finishes a MAC every cycle, so the core's instructions set the pace. In a separate measurement on the simulated Rocket (a 4,096-number dot product in the cache), unrolling the dot8 loop and issuing the loads first, a software change only, cuts the cost from 7.1 to 3.6 cycles per eight MACs, about 27\x{} faster than plain C. With the core loading the operands, the floor is about 3 cycles per eight MACs (two loads and one MAC), about 32\x. Two changes to the coprocessor alone, both estimates rather than measurements, go further. Keeping the input vector inside the coprocessor (under 1\,KB for the network) lets both operands of each MAC be weights, 16 MACs per instruction: roughly 60\x. Letting the coprocessor read the data cache itself through the RoCC memory port, 8 bytes per cycle, gives about one cycle per eight MACs: roughly 95\x. For the network, memory sets a harder limit: its roughly 1,600 weight-line misses at about 55 cycles each (with the 40-cycle delay) cap it near 14\x{} however fast the coprocessor is, unless the weights stay on chip or the cache serves several misses at once.
+The coprocessor finishes a MAC every cycle, so the core's instructions set the pace. In a separate measurement on the simulated Rocket (a 4,096-number dot product in the cache), unrolling the dot8 loop and issuing the loads first, a software change only, cuts the cost from 7.1 to 3.6 cycles per eight MACs, about 27\x{} faster than plain C. With the core loading the operands, the floor is about 3 cycles per eight MACs (two loads and one MAC), about 32\x. Two changes to the coprocessor alone, both estimates rather than measurements, go further. Keeping the input vector inside the coprocessor (under 1\,KB for the network) lets both operands of each MAC be weights, 16 MACs per instruction: roughly 60\x. Letting the coprocessor read the data cache itself through the RoCC memory port, 8 bytes per cycle, gives about one cycle per eight MACs: roughly 95\x. For the network, memory sets a harder limit: its roughly 1,600 weight-line misses at about 55 cycles each (with the 40-cycle delay) cap it near 13\x{} however fast the coprocessor is, unless the weights stay on chip or the cache serves several misses at once.
 
 % ---------- Problems ----------
 \section{Problems We Encountered}
@@ -163,13 +162,7 @@ The coprocessor finishes a MAC every cycle, so the core's instructions set the p
 % ---------- Group dynamics ----------
 \section{Group Dynamics}
 
-\begin{tabular}{@{}>{\bfseries}l p{0.76\linewidth}@{}}
-Benjamin Datsko & \fillin{fill in} \\
-Angela Li       & \fillin{fill in} \\
-Jordan Jones    & \fillin{fill in} \\
-Tzu-Hsuan Lee   & \fillin{fill in} \\
-Wei-Tung Lai    & \fillin{fill in} \\
-\end{tabular}
+Benjamin Datsko led the project. Angela Li, Jordan Jones, Tzu-Hsuan Lee and Wei-Tung Lai shared the rest of the work equally.
 
 % ---------- References ----------
 \vspace{-2pt}

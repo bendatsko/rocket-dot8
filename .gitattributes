@@ -1,6 +1,48 @@
-# Keep Linux line endings in every text file, even when the repo is cloned on
-# Windows, so the scripts run inside WSL. Only setup.bat uses Windows endings.
-* text=auto eol=lf
-*.bat text eol=crlf
-*.pdf binary
-*.png binary
+# Line endings. git stores text files with Linux line endings, and checks the
+# scripts and sources out that way even on Windows, so they run inside WSL.
+# Only setup.bat uses Windows endings.
+#
+# There is no "eol" on "*" on purpose: git older than 2.10 (git 1.8 on the
+# University of Michigan servers) reads "* text=auto eol=lf" as "every file is
+# text", and on commit it turned each CR LF byte pair in binary files into a
+# lone LF. That is what broke the first committed layout: the GDS (KLayout
+# could not read it) and 13 of the gzipped Innovus reports.
+* text=auto
+
+*.sh     text eol=lf
+*.bash   text eol=lf
+*.tcl    text eol=lf
+*.py     text eol=lf
+Makefile text eol=lf
+*.mk     text eol=lf
+*.c      text eol=lf
+*.h      text eol=lf
+*.cc     text eol=lf
+*.cpp    text eol=lf
+*.S      text eol=lf
+*.ld     text eol=lf
+*.scala  text eol=lf
+*.v      text eol=lf
+*.sv     text eol=lf
+*.sdc    text eol=lf
+*.tex    text eol=lf
+*.md     text eol=lf
+*.csv    text eol=lf
+*.yml    text eol=lf
+*.bat    text eol=crlf
+
+# Binary: never converted, by any git version.
+*.gds    binary
+*.gds2   binary
+*.oas    binary
+*.gz     binary
+*.tgz    binary
+*.zip    binary
+*.pdf    binary
+*.png    binary
+*.gif    binary
+*.jpg    binary
+*.elf    binary
+*.o      binary
+*.so     binary
+*.a      binary

@@ -72,6 +72,17 @@ set APR_RINGS {{metal5 metal6 2 1}}
 set APR_STRIPES {{metal1 vertical metal6 2 2 15}}
 #   rails:   {rail layers, top via layer}
 set APR_RAILS {{metal1 metal2} metal6}
+#   stripes are centred in the core, never on its edge (see dot8.apr.tcl)
+
+# floorplan: the core's width and height are rounded up to a whole number of
+# APR_FP_GRID um; the margin around the core, where the rings go, is
+# APR_FP_MARGIN um on every side and must hold all the rings. For a die of
+# exactly the size asked (exactly square by default), make APR_FP_GRID a
+# whole number of both your placement site width and your cell row height,
+# and APR_FP_MARGIN a whole number of the site width and of the grid Innovus
+# snaps the die edges to (see tsmc16.tcl).
+set APR_FP_GRID   1.0
+set APR_FP_MARGIN 6.0
 
 # physical cells (leave a list empty if the kit has none)
 set APR_ANTENNA_CELLS [list]

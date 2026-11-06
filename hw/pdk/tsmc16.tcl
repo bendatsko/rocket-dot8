@@ -88,6 +88,16 @@ set APR_STRIPES {{M1 vertical M7 2 2 15} {M7 vertical M9 2 2 15} {M7 horizontal 
 #   rails:   {rail layers, top via layer}
 set APR_RAILS {{M1 M2} M8}
 
+# floorplan: the core's width and height are rounded up to a whole number of
+# APR_FP_GRID um, and the margin around the core (where the rings go) is
+# APR_FP_MARGIN um on every side. 2.88 um is a whole number of placement
+# sites (32 x 0.09 um) and of cell rows (5 x 0.576 um), and both numbers sit
+# on the 0.09 um (x) and 0.048 um (y) grids Innovus snapped the die edges to
+# in the first run, so the die comes out exactly the size asked: exactly
+# square unless BLOCK_ASPECT says otherwise. The rings above need 6 um.
+set APR_FP_GRID   2.88
+set APR_FP_MARGIN 6.48
+
 # physical cells
 set APR_ANTENNA_CELLS [list ANTENNABWP16P90]
 set APR_TIE_CELLS     [list TIEHBWP16P90 TIELBWP16P90]

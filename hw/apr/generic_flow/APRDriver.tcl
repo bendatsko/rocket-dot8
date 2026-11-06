@@ -500,13 +500,20 @@ oo::class create APRDriver {
             foreach pwr_stripe_spec $pwr_stripe_specs {
                 setAddStripeMode -stacked_via_bottom_layer [$pwr_stripe_spec stacked_via_bottom_layer]
                 setAddStripeMode -stacked_via_top_layer    [$pwr_stripe_spec stacked_via_top_layer]
+                # rocket-dot8 addition: an optional absolute start for the
+                # first set (see PowerStripeSpec start); none = as before.
+                set stripe_start_args {}
+                if {[$pwr_stripe_spec start] ne ""} {
+                    set stripe_start_args [list -start [$pwr_stripe_spec start]]
+                }
                 addStripe \
                     -nets      [$pwr_stripe_spec stripe_set_netnames] \
                     -direction [$pwr_stripe_spec direction]           \
                     -layer     [$pwr_stripe_spec layer]               \
                     -width     [$pwr_stripe_spec width]               \
                     -spacing   [$pwr_stripe_spec spacing]             \
-                    -set_to_set_distance [$pwr_stripe_spec set_to_set_distance]
+                    -set_to_set_distance [$pwr_stripe_spec set_to_set_distance] \
+                    {*}$stripe_start_args
             }
         }
         

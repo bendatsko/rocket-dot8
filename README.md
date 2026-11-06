@@ -1,6 +1,6 @@
 # rocket-dot8
 
-EECS 573 (Fall 2026) group project: Angela Li, Benjamin Datsko, Jordan Jones, Tzu-Hsuan Lee, Wei-Tung Lai.
+EECS 573 (Fall 2026) group project: Benjamin Datsko, Angela Li, Jordan Jones, Tzu-Hsuan Lee, Wei-Tung Lai.
 
 We add a small helper circuit, a **coprocessor**, to the RISC-V Rocket core. One new instruction multiplies eight pairs of 8-bit numbers at once and adds the results to a running total. We measure how much faster this makes common math kernels and a small neural network.
 
@@ -12,13 +12,13 @@ The tools are the standard ones: **Verilator** and **Icarus Verilog** for simula
 |---|---|
 | Coprocessor hardware (`hw/Dot8RoCC.v`) | Done. Passes its testbench (2,028 checks) in Icarus Verilog and in Verilator. |
 | C functions for the new instructions (`sw/dot8.h`) | Done. Encodings checked by disassembling a RISC-V build. |
-| Benchmark kernels (`sw/`) | Done. Every coprocessor version matches the plain version: on a laptop (C model), in Spike, and on the simulated Rocket. |
-| Digit network with trained weights (`sw/mnist_net.h`, `tools/mnist/`) | Done. 95.0% of 2,000 held-out digits right, in 8-bit integers. Timed per layer and per image. See [The digit network](#the-digit-network). |
-| Spike model of the coprocessor (`tools/spike-dot8/`) | Done. Runs the full benchmark. |
-| Rocket simulation in Verilator (`rocket/`), before and after | Done. Runs on macOS and on Windows (WSL); two teammates' computers gave identical numbers. |
-| Before/after cycle counts on Rocket | Done: about 13x faster on long dot products, about 10x on the digit-recognition network, per layer and per image. See [Results](#results). |
-| Final report (`report/`) and slides | Written from the results. The report's Group Dynamics section needs each person's part. |
-| Synthesis and layout (`make synth`, `make apr`), an extra for the end | Synthesis ran on the University of Michigan server (TSMC 16 nm): 951 µm², meets 1 GHz. Place and route: not run yet. See [Synthesis and layout](#synthesis-and-layout). |
+| Benchmark kernels (`sw/`) | Done. Every coprocessor version gives the same answers as the plain version: on a laptop (C model), in Spike, and on the simulated Rocket. |
+| Digit network (`sw/mnist_net.h`, `tools/mnist/`) | Done. Trained weights; 95.0% of 2,000 held-out digits right in 8-bit integers. Timed per layer and per image. See [The digit network](#the-digit-network). |
+| Spike model of the coprocessor (`tools/spike-dot8/`) | Done. |
+| Rocket simulation in Verilator (`rocket/`), before and after | Done. Runs on macOS, Windows (WSL) and the University of Michigan servers. |
+| Before/after cycle counts on Rocket | Done: 12.7x faster on a long dot product, 8.4x on the digit network per image (5.9x with slow memory). See [Results](#results). |
+| Synthesis and layout (`make synth`, `make apr`) | Synthesis done (TSMC 16 nm): 951 µm², meets 1 GHz. Place and route: the first run had DRC errors and a damaged GDS; the flow is fixed and needs one more run on the server. See [Synthesis and layout](#synthesis-and-layout). |
+| Final report (`report/report.pdf`) and slides | Done, from these results. |
 
 ## Setup (once per computer)
 
@@ -86,7 +86,7 @@ What git keeps: the source, `results/summary.md` and the CSVs (so everyone sees 
 The point of the project is to compare the processor before and after our changes, on the same programs:
 
 - **Before**: the stock Rocket core, rocket-chip's standard `DefaultConfig` with nothing added, running the plain version of every kernel.
-- **After**: Rocket with our changes (so far, the dot8 coprocessor) running the coprocessor version.
+- **After**: Rocket with our changes (the dot8 coprocessor) running the coprocessor version.
 
 Both are defined in `rocket/Dot8Config.scala` (`BaselineConfig` and `Dot8Config`), and both are built and run by the same `make`. Everything else is identical: the same simulation harness, the same memory, the same benchmark program and data. Any later change to the processor goes into `Dot8Config`, so "before" always stays the stock core.
 
@@ -98,7 +98,7 @@ Under each table is a check that the plain code takes exactly the same number of
 2. **Plain versions first.** The benchmark times every plain version first (pass 1), and only then every coprocessor version (pass 2), checking its answers against pass 1. Up to the end of pass 1, both cores run exactly the same instructions on exactly the same data.
 3. **Same starting state.** The simulators start every register and memory at zero. With random start values (Chipyard's default), the two designs would draw different random numbers, because one has more registers, and the branch predictor and caches would start differently.
 
-Without these, Ben's November 5 run showed the plain code taking up to 20 cycles (2.4%) longer or shorter on one core than the other, and up to 60 cycles (7%) with the extra memory delay, only because of where things happened to sit in memory and what state the caches and branch predictor started in.
+Without these, an earlier run showed the plain code taking up to 20 cycles (2.4%) longer or shorter on one core than the other, and up to 60 cycles (7%) with the extra memory delay, only because of where things happened to sit in memory and what state the caches and branch predictor started in.
 
 ## Running one piece
 
@@ -165,7 +165,7 @@ You don't run it by hand: `setup.sh` runs it the first time, and `make` runs it 
 
 What the script uses, all pinned to versions that are known to work together: rocket-chip commit `ece7b9ad` (Sept 2026), Chisel 6.7.0, mill 0.11.1 (rocket-chip's build tool), and firtool 1.75.0 (the Chisel-to-Verilog compiler). Both designs are rocket-chip's standard `DefaultConfig` (one Rocket core, 16 KB instruction and data caches, floating-point unit, 16 MB of memory in the simulation) with two changes the simulation needs and that do not affect speed: the core starts straight at the program, and there is no debug module. "After" adds the coprocessor.
 
-It has run end to end on macOS and on Windows (WSL).
+It has run end to end on macOS, on Windows (WSL), and on the University of Michigan servers.
 
 To run everything on GitHub's machines instead (no local install), use **Actions → Full run → Run workflow**. It runs `setup.sh` and `make` on a fresh Ubuntu machine and shows `results/summary.md` on the run's summary page.
 
@@ -206,11 +206,28 @@ What gets laid out is `dot8_block` (`hw/dot8_block.v`): `Dot8RoCC` exactly as it
 | `make synth` | `hw/synth/results_<PDK>/dot8_block.syn.v` (netlist), `.sdc`, `.sdf`, and `.syn.rpt` (area, power, cells, timing). Area and the worst path also print on screen. |
 | `make apr` | `hw/apr/results_<PDK>/dot8_block/`: the GDS, netlists, `reports/` (timing, gate count, DRC, connectivity) and `dot8_block.layout.gif`, a picture of the finished block. The picture needs a display, so run it from a VNC session. |
 
-`make apr` fails unless Innovus's routing, geometry and connectivity checks come out clean. `make apr BLOCK_ASPECT=2` makes the die twice as wide as tall.
+`make apr` fails unless Innovus's routing (DRC), geometry and connectivity checks come out clean. Connectivity means every signal net connected, and VDD and VSS each one piece of rings, stripes and rails with no dangling wire (the check of Ben's supervisor flow). The die is exactly square; `make apr BLOCK_ASPECT=2` makes it twice as wide as tall.
 
 This output is committed to git, so everyone can open the GDS in KLayout and read the reports: everything in `hw/synth/results_<PDK>/` and `hw/apr/results_<PDK>/`, except the logs and Innovus's saved databases (`dbsave/`, hundreds of MB). The GDS and the netlists hold TSMC 16 nm library data, so keep the repository private.
 
-**First synthesis run** (November 6, 2026, University of Michigan server, TSMC 16 nm, typical corner, 0.8 V, 25 °C): 951.0 µm² of cells, 2,052 cells of which 70 are flip-flops, and the 1 GHz clock met with 0.25 ns of clock uncertainty (worst slack 0.00 ns, on the path from the `rs1` operand through the multipliers and adder tree to the running total). Place and route has not run yet: the APR scripts have run start to finish only with stand-in tool commands and a stand-in kit (with the real driver classes), so expect small fixes on the first real run.
+**Results of the first run** (November 6, 2026, University of Michigan server; TSMC 16 nm, typical corner, 0.8 V, 25 °C; 1 GHz clock with 0.25 ns of clock uncertainty). The place-and-route column is replaced after the next run:
+
+| | After synthesis (Design Compiler) | After place and route (Innovus) |
+|---|---|---|
+| Logic cell area | 951 µm² | 1,379 µm² |
+| Logic cells | 2,052, of which 70 flip-flops | 2,276 (4,827 with filler, tap and other physical cells) |
+| Block | | 3,141 µm² (core 1,937 µm², 71% of it logic) |
+| Worst setup slack at 1 GHz | 0.00 ns: met | −0.013 ns: missed by 13 ps |
+| Worst hold slack | | +0.050 ns: met |
+| Checks | | Antenna clean; every signal net connected; VDD and VSS each one piece, with one dangling VDD wire. 91 DRC errors: 90 in the via stacks Innovus built where the first VDD stripe sat on the edge of the core (VIA6 cut spacing, M6 minimum step), and one end-of-line spacing between the `clock` and `cmd_rs2[53]` pins at a corner of the block |
+
+The worst path, after synthesis and after place and route, runs from the `rs1` operand pins through the multipliers and adder tree into the running total; it includes 0.40 ns of input delay that the constraints assume for the wires from Rocket. Clock tree synthesis inserted no clock buffers in this run, and the final timing still treated the clock as ideal.
+
+Innovus's own connectivity count said 80 problems. 77 of them are not opens: each is the band of the cells' VPP or VBB (well) pins along a cell row, which reach VDD and VSS through the tap cells, not through metal Innovus checks. The other three are the dangling VDD wire and one line for each power net saying its mesh does not reach those bands.
+
+The committed GDS does not open in KLayout, and 13 of the 96 gzipped reports are damaged. The damage is git's, not Innovus's: it happened when the files were committed on the server. The repo's old `.gitattributes` line `* text=auto eol=lf` makes git older than 2.10 (git 1.8 on the University of Michigan servers) treat every file as text, so it turned each CR LF byte pair in these binary files into a lone LF. `.gitattributes` now marks the layout files as binary, which git 1.8 respects, so the next commit stores them intact. The layout picture (`dot8_block.layout.gif`) was not made in this run, because Innovus ran without a display.
+
+What the next run changes (`hw/apr/dot8.apr.tcl`): the power stripes are centred in the core, none on its edge; the pins stay off the corners, with the clock pin in the middle of the left edge; the die is exactly square, 59.04 × 59.04 µm (the core rounds up to whole placement sites and cell rows); timing after clock tree synthesis uses the real clock network; and the connectivity check is the supervisor flow's, described above.
 
 On any computer, `make -C hw gates` gives a quick generic gate count of the same block with Yosys (about 4,900 gates and 70 flip-flops).
 
@@ -220,24 +237,24 @@ Spike is the standard RISC-V instruction simulator. It runs the full benchmark i
 
 ## Results
 
-From a check run of the current code on November 6, 2026, on Linux, with the benchmark compiled with GCC 13.2. "Before" is the plain version on the stock core, "after" the coprocessor version on the core with dot8. The plain code took exactly the same number of cycles on both cores at both memory delays, and every coprocessor answer matched. `make` writes the full tables, with every count, to `results/summary.md`; the compiler changes the plain loops' speed by several percent, so replace this table with the numbers from your own `make`.
+From the run on the University of Michigan server on November 6, 2026, with the benchmark compiled with GCC 16.2 (`results/summary.md` has every count). "Before" is the plain version on the stock core, "after" the coprocessor version on the core with dot8. The plain code took exactly the same number of cycles on both cores at both memory delays, and every coprocessor answer matched.
 
 | Kernel | Shape | Before (cycles) | After (cycles) | Speedup | Speedup, memory +40 |
 |---|---|---|---|---|---|
-| dot | n=64 | 801 | 90 | 8.9x | 5.2x |
-| dot | n=512 | 6,149 | 485 | 12.7x | 12.6x |
-| dot | n=4096 | 49,560 | 3,897 | **12.7x** | 11.5x |
-| gemv | 64x64 | 50,293 | 5,075 | 9.9x | 10.1x |
-| gemv | 128x784 | 1,231,356 | 128,383 | 9.6x | 6.6x |
-| gemm | 16x16x16 | 52,616 | 7,724 | 6.8x | 6.8x |
-| gemm | 32x32x64 | 801,379 | 72,531 | 11.0x | 11.1x |
-| conv3x3 | 10x10, 8 channels | 540,373 | 135,029 | 4.0x | 4.0x |
-| conv3x3 | 10x10, 16 channels | 2,013,689 | 345,831 | 5.8x | 5.8x |
-| fir | 256 outputs, 16 taps | 52,813 | 13,917 | 3.8x | 3.8x |
-| fir | 256 outputs, 64 taps | 199,997 | 26,340 | 7.6x | 7.6x |
-| mlp | layer 1 (784 to 128) | 1,203,816 | 116,853 | 10.3x | 6.9x |
-| mlp | layer 2 (128 to 10) | 15,687 | 1,501 | 10.5x | 10.6x |
-| mlp | 784-128-10, one image | 1,219,940 | 118,810 | **10.3x** | 6.9x |
+| dot | n=64 | 833 | 108 | 7.7x | 9.0x |
+| dot | n=512 | 6,156 | 568 | 10.8x | 9.0x |
+| dot | n=4096 | 49,537 | 3,911 | **12.7x** | 11.7x |
+| gemv | 64x64 | 46,108 | 5,143 | 9.0x | 8.4x |
+| gemv | 128x784 | 1,129,091 | 114,049 | 9.9x | 6.6x |
+| gemm | 16x16x16 | 52,643 | 9,368 | 5.6x | 5.6x |
+| gemm | 32x32x64 | 801,320 | 86,505 | 9.3x | 9.3x |
+| conv3x3 | 10x10, 8 channels | 535,470 | 130,013 | 4.1x | 4.1x |
+| conv3x3 | 10x10, 16 channels | 1,881,046 | 350,961 | 5.4x | 5.4x |
+| fir | 256 outputs, 16 taps | 52,594 | 13,925 | 3.8x | 3.8x |
+| fir | 256 outputs, 64 taps | 199,753 | 26,342 | 7.6x | 7.6x |
+| mlp | layer 1 (784 to 128) | 1,101,741 | 130,749 | 8.4x | 5.9x |
+| mlp | layer 2 (128 to 10) | 14,430 | 1,505 | 9.6x | 9.6x |
+| mlp | 784-128-10, one image | 1,116,718 | 132,868 | **8.4x** | 5.9x |
 
 ## Where the speedup comes from
 
@@ -248,30 +265,30 @@ Every speedup is the product of two factors:
 | Kernel | Shape | Instructions per MAC, before → after | Fewer instructions | Cycles per instruction, before → after | Fewer cycles per instruction | Speedup |
 |---|---|---|---|---|---|---|
 | dot | n=4096 | 7.00 → 0.76 | 9.3x | 1.73 → 1.26 | 1.37x | 12.7x |
-| mlp | 784-128-10, one image | 7.03 → 0.78 | 9.0x | 1.71 → 1.49 | 1.14x | 10.3x |
-| mlp, memory +40 | 784-128-10, one image | 7.03 → 0.78 | 9.0x | 1.80 → 2.34 | 0.77x | 6.9x |
-| gemm | 16x16x16 | 7.56 → 1.37 | 5.5x | 1.70 → 1.37 | 1.24x | 6.8x |
-| conv3x3 | 10x10, 8 channels | 9.27 → 3.13 | 3.0x | 1.58 → 1.17 | 1.35x | 4.0x |
-| fir | 256 outputs, 16 taps | 7.50 → 2.39 | 3.1x | 1.72 → 1.42 | 1.21x | 3.8x |
+| mlp | 784-128-10, one image | 7.03 → 0.78 | 9.0x | 1.56 → 1.67 | 0.94x | 8.4x |
+| mlp, memory +40 | 784-128-10, one image | 7.03 → 0.78 | 9.0x | 1.66 → 2.53 | 0.66x | 5.9x |
+| gemm | 16x16x16 | 7.50 → 1.37 | 5.5x | 1.71 → 1.67 | 1.03x | 5.6x |
+| conv3x3 | 10x10, 8 channels | 9.43 → 3.22 | 2.9x | 1.54 → 1.09 | 1.41x | 4.1x |
+| fir | 256 outputs, 16 taps | 7.44 → 2.39 | 3.1x | 1.73 → 1.42 | 1.21x | 3.8x |
 
 (`results/summary.md` has this table for every kernel and both memory delays.)
 
-**Fewer instructions.** In a long loop, the plain version spends 7 instructions per multiply-accumulate (56 per eight) and the coprocessor version 6 per eight, so at best 9.3x fewer. Every dot product also has fixed costs that the coprocessor does not shrink: the function call, `dot8_clear`, `dot8_read`, storing the result, and setting up the loop. Long dot products (n=4096, the 784-wide network layer) hide those costs and reach about 9x. Short ones do not: GEMM with K=16 is two `dot8_mac` per output, the 8-channel convolution one `dot8_mac` per filter position, and the 16-tap FIR filter pays an extra group of eight zeros for every output (see [Kernels](#kernels)).
+**Fewer instructions.** In a long loop, the plain version spends 7 instructions per multiply-accumulate (56 per eight) and the coprocessor version 6 per eight, so at best 9.3x fewer. Every dot product also has fixed costs that the coprocessor does not shrink: the function call, `dot8_clear`, `dot8_read`, storing the result, and setting up the loop. Long dot products (n=4096, the 784-wide network layer) hide those costs and reach about 9x fewer. Short ones do not: GEMM with K=16 is two `dot8_mac` per output, the 8-channel convolution one `dot8_mac` per filter position, and the 16-tap FIR filter pays an extra group of eight zeros for every output (see [Kernels](#kernels)).
 
-**Fewer cycles per instruction.** The plain loop waits on Rocket's multiplier, which works through 8 bits per cycle, so a plain instruction averages about 1.7 cycles. `dot8_mac` finishes in one cycle; the coprocessor loop averages about 1.26 cycles per instruction, mostly because `dot8_mac` waits for the load just before it (issuing the loads earlier removes that wait; see [How far can this go](#how-far-can-this-go)). That is the extra 1.37x on the long dot product, and why 9.3x fewer instructions became 12.7x fewer cycles.
+**Fewer cycles per instruction.** The plain loop waits on Rocket's multiplier, which works through 8 bits per cycle, so a plain instruction averages about 1.6 to 1.7 cycles. `dot8_mac` finishes in one cycle; the coprocessor loop averages about 1.26 cycles per instruction, mostly because `dot8_mac` waits for the load just before it (issuing the loads earlier removes that wait; see [How far can this go](#how-far-can-this-go)). That is the extra 1.37x on the long dot product, and why 9.3x fewer instructions became 12.7x fewer cycles.
 
-**Memory.** The data cache holds 16 KB. The network's first layer has 100 KB of weights, so every 64-byte line of weights misses, and the cache handles one miss at a time. A miss costs about 15 cycles with no extra delay and about 55 with 40 extra (worked out from the GEMV numbers). The plain version spends most of its time multiplying, so the misses hardly show; the coprocessor version is 10 times shorter, so the same misses are a big part of it. That is why the network drops from 10.3x to 6.9x with the extra delay, while the dot product, whose 8 KB fits in the cache, keeps 11.5x.
+**Memory.** The data cache holds 16 KB. The network's first layer has 100 KB of weights, so every 64-byte line of weights misses, and the cache handles one miss at a time. A miss costs about 15 cycles with no extra delay and about 55 with 40 extra (worked out from the GEMV numbers). The plain version spends most of its time multiplying, so the misses hardly show; the coprocessor version is 9 times shorter, so the same misses are a big part of it. Even with no extra delay, the network's coprocessor version takes more cycles per instruction than the plain one (1.67 against 1.56). With the extra delay the network drops from 8.4x to 5.9x, while the dot product, whose 8 KB fits in the cache, keeps 11.7x.
 
 ## How far can this go
 
-Measured on the simulated Rocket with dot8, one dot product of 4096 numbers that sits in the cache (not part of `make`):
+One dot product of 4096 numbers that sits in the cache. The first two rows are from the results above; the unrolled loops were measured separately on the simulated Rocket with dot8 (not part of `make`).
 
 | Version | Cycles per 8 multiply-accumulates | Speedup over plain |
 |---|---|---|
-| Plain C | 96 | 1x |
-| dot8, the loop as it is now | 7.1 | 13.5x |
-| dot8, loop unrolled 4 times, loads first | 4.1 | 23x |
-| dot8, loop unrolled 8 times, loads first | 3.6 | 27x |
+| Plain C | 97 | 1x |
+| dot8, the loop as it is now | 7.6 | 12.7x |
+| dot8, loop unrolled 4 times, loads first | 4.1 | about 23x |
+| dot8, loop unrolled 8 times, loads first | 3.6 | about 27x |
 
 The unrolled loops are a software change only. They help because the core issues the loads early, so `dot8_mac` never waits for one, and the loop's own instructions are shared by four or eight groups.
 
@@ -279,7 +296,7 @@ With the core doing the loads, the floor is about 3 cycles per eight: two loads 
 
 - **Keep one operand inside the coprocessor.** In a matrix-vector product (every network layer) the same input vector is used for every row. Load it into a small buffer in the coprocessor once (the network's 784 inputs take under 1 KB), and then both 64-bit operands of each instruction can be weights: 16 multiply-accumulates per instruction, still two loads. Estimated floor: about 1.5 cycles per eight, roughly 60x.
 - **Let the coprocessor read memory itself.** Rocket's coprocessor port includes a connection to the data cache. With the input vector kept inside, the coprocessor needs 8 new bytes of weights per eight multiply-accumulates, which is exactly the width of the cache port: about 1 cycle per eight, roughly 95x. That is about as far as this cache goes.
-- **Memory sets the limit for the network.** Its weights do not fit in the cache. With one miss at a time, its roughly 1,600 misses alone take about 1,600 x 55 = 88,000 cycles with the extra delay, so the network cannot go past about 14x there however fast the coprocessor is. Past that needs the weights on chip (a bigger cache or a buffer) or a cache that handles several misses at once.
+- **Memory sets the limit for the network.** Its weights do not fit in the cache. With one miss at a time, its roughly 1,600 misses alone take about 1,600 x 55 = 88,000 cycles with the extra delay, so the network cannot go past about 13x there (1,185,603 plain cycles / 88,000) however fast the coprocessor is. Past that needs the weights on chip (a bigger cache or a buffer) or a cache that handles several misses at once.
 
 The last three are estimates from the cache port width and the measured cost of one instruction, not measurements. None of them changes the core: they are changes to the coprocessor, which attaches through the standard port.
 
@@ -357,7 +374,9 @@ rocket/harness/          simulation memory, console, run loop, and a self-test
 rocket/generated/        the Rocket Verilog, made on your computer (not in git)
 tools/spike-dot8/        the coprocessor as a Spike model, and a script that builds Spike with it
 .github/workflows/       GitHub Action "Full run": setup.sh and make on GitHub's machines
-results/                 what make writes (summary.md, CSV files, logs/; not in git)
+results/                 what make writes: summary.md and the CSV files (in git), logs/ (not in git)
+hw/synth/results_tsmc16/ synthesis output: netlist, SDC, SDF, report (in git)
+hw/apr/results_tsmc16/   place-and-route output: GDS, netlists, SDF, LEF, .lib, reports (in git)
 ```
 
 ## Windows notes
@@ -393,24 +412,5 @@ results/                 what make writes (summary.md, CSV files, logs/; not in 
 
 ## To-do
 
-Put your name next to anything you take. The final report needs a "Group Dynamics" section saying who did what, so keep this list current.
-
-**Finish the evaluation**
-- [x] Plots from the before/after tables (`report/build.sh` makes them from `results/`)
-- [x] Per-layer and per-image timing of the digit network
-- [x] Real MNIST weights, trained and quantized in Python, exported to C, with accuracy
-
-**Make it faster** (see [How far can this go](#how-far-can-this-go); each goes into `Dot8Config` or the coprocessor, and "before" stays the stock core)
-- [ ] Unroll the inner `dot8_mac` loops, loads first (software only; measured 23x to 27x on a long dot product)
-- [ ] Keep the input vector inside the coprocessor, so both operands of each instruction can be weights (16 multiply-accumulates per instruction)
-- [ ] Let the coprocessor read memory itself through Rocket's cache port
-- [ ] Combine the last multiply-accumulate and the read into one instruction
-- [ ] Split the multiply and the add into two clock cycles if synthesis shows the unit is too slow
-
-**Extras at the end**
-- [x] Ben: `make synth` on the university server (951 µm², meets 1 GHz)
-- [ ] Ben: `make apr` on the university server (the GDS, and a layout picture for the slides)
-
-**Final**
-- [ ] Presentation (slides written; decide who presents which part)
-- [ ] Final report (`report/report.pdf`): fill in the Group Dynamics section, then `bash report/build.sh`
+- [ ] Layout: run `make apr` again on the server with the fixed flow (from a VNC session, for the layout picture), commit its output, and put its numbers in the table above and in the report (see [Synthesis and layout](#synthesis-and-layout)).
+- [ ] Presentation: decide who presents which part.

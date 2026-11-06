@@ -840,6 +840,14 @@ oo::class create PowerStripeSpec {
     # |VDD|<-spacing->|VSS| <----- set_to_set_distance -----> |VDD|<-spacing->|VSS| ... etc
     variable spacing
     variable set_to_set_distance
+    # optional (rocket-dot8 addition): where the first set starts, in um,
+    # passed to addStripe as -start (absolute x of the first stripe's left
+    # edge for vertical stripes, y of its bottom edge for horizontal ones).
+    # Empty = addStripe's default, the edge of the core. A stripe set on the
+    # core edge gets malformed via stacks where the cell rows' power rails
+    # end (rocket-dot8 run of 2026-11-06: 90 DRC errors on the first VDD
+    # stripe), so rocket-dot8 centres its stripes inside the core.
+    variable start
 
     constructor {
         stripe_set_netnames_
@@ -849,16 +857,21 @@ oo::class create PowerStripeSpec {
         width_
         spacing_
         set_to_set_distance_
+        {start_ {}}
     } {
         # set is typically {VDD VSS}
         set stripe_set_netnames $stripe_set_netnames_
-        
+
         set stacked_via_bottom_layer $stacked_via_bottom_layer_
         set direction [validate_literal $direction_ [list horizontal vertical]]
         set layer $layer_
         set width [validate_is_number $width_ true]
         set spacing [validate_is_number $spacing_ true]
         set set_to_set_distance [validate_is_number $set_to_set_distance_ true]
+        set start $start_
+        if {$start ne ""} {
+            set start [validate_is_number $start_ true]
+        }
     }
 
     method stripe_set_netnames {} { return $stripe_set_netnames }
@@ -870,7 +883,8 @@ oo::class create PowerStripeSpec {
     method width                    {} { return $width }
     method spacing                  {} { return $spacing }
     method set_to_set_distance      {} { return $set_to_set_distance }
-    
+    method start                    {} { return $start }
+
     method layer {} {
         assert_layer_is_real $layer
         return $layer
