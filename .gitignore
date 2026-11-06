@@ -14,6 +14,13 @@ results/logs/
 results/summary.md
 results/*.csv
 
+# Synthesis and layout output (TSMC 16 nm data: keep it out of git)
+hw/synth/work_*/
+hw/synth/results_*/
+hw/apr/work_*/
+hw/apr/results_*/
+hw/apr/generic_flow/mmmc_view*
+
 # Waveforms
 *.fst
 *.vcd

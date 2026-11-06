@@ -12,7 +12,9 @@ Each <run> is  name|label|log file . The names tools/run_all.sh uses:
 For every run this reads the CSV block that sw/bench.c prints at the end of
 its output and writes <results folder>/<name>.csv. Then it writes
 <results folder>/summary.md (the tables for the report) and prints the
-before/after tables on the screen.
+before/after tables on the screen. summary.md also splits every speedup into
+its two parts: how many times fewer instructions the coprocessor version
+runs, and how many times fewer cycles each of those instructions takes.
 
 tools/run_all.sh (what "make" runs) calls this; there is no need to run it
 by hand.
@@ -87,12 +89,63 @@ def latency_text(lat):
     return "memory +%d cycles" % lat
 
 
+def per(x, n, digits=2):
+    """x / n with a fixed number of decimals, or "-"."""
+    x, n = int(x), int(n)
+    if n == 0:
+        return "-"
+    return "%.*f" % (digits, x / n)
+
+
+def breakdown(keys, before, after, macs, lat):
+    """Markdown lines: each speedup split into fewer instructions times fewer
+    cycles per instruction."""
+    header = ["Kernel", "Shape",
+              "Instr. per MAC, before", "Instr. per MAC, after",
+              "Cycles per instr., before", "Cycles per instr., after",
+              "Fewer instructions", "Fewer cycles per instr.", "Speedup"]
+    rows = []
+    for k in keys:
+        b, a = before.get(k), after.get(k)
+        if not b or not a:
+            continue
+        bc, bi = int(b["base_cycles"]), int(b["base_instret"])
+        ac, ai = int(a["dot8_cycles"]), int(a["dot8_instret"])
+        if not (bc and bi and ac and ai):
+            continue
+        rows.append([k[0], k[1],
+                     per(bi, macs[k]), per(ai, macs[k]),
+                     per(bc, bi), per(ac, ai),
+                     ratio(bi, ai),
+                     "%.2fx" % ((bc / bi) / (ac / ai)),
+                     ratio(bc, ac)])
+    if not rows:
+        return []
+    return ["",
+            "#### Where the speedup comes from, %s" % latency_text(lat),
+            "",
+            "Speedup = fewer instructions x fewer cycles per instruction. \"Before\" is the "
+            "plain version on the stock core, \"after\" the coprocessor version on the core "
+            "with dot8. README.md, \"Where the speedup comes from\", explains both factors.",
+            "",
+            md_table(header, rows)]
+
+
+def compiler_of(path):
+    """The compiler line the benchmark prints first, or None."""
+    for line in open(path, errors="replace"):
+        if line.startswith("rocket-dot8 benchmark, compiled with "):
+            return line.strip()[len("rocket-dot8 benchmark, compiled with "):]
+    return None
+
+
 def main():
     if len(sys.argv) < 3:
         sys.stderr.write(__doc__)
         sys.exit(2)
     outdir = sys.argv[1]
     runs = []
+    compilers = set()
     for arg in sys.argv[2:]:
         name, label, log = arg.split("|", 2)
         rows = read_csv_block(log)
@@ -101,6 +154,7 @@ def main():
             w.writeheader()
             w.writerows(rows)
         runs.append((name, label, rows))
+        compilers.add(compiler_of(log))
 
     # Kernels in the order the benchmark ran them (the first run decides).
     keys = [(r["kernel"], r["shape"]) for r in runs[0][2]]
@@ -122,6 +176,10 @@ def main():
     md.append("Written by `make` on %s from these runs: %s."
               % (datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
                  ", ".join(label for _, label, _ in runs)))
+    compilers.discard(None)
+    if compilers:
+        md.append("")
+        md.append("Benchmark program compiled with %s." % ", ".join(sorted(compilers)))
     md.append("")
     if failures:
         md.append("**Some coprocessor results did not match the plain version:** "
@@ -144,34 +202,29 @@ def main():
         before, after = by_run[baselines[lat]], by_run[afters[lat]]
         header = ["Kernel", "Shape", "MACs", "Before (cycles)", "After (cycles)", "Speedup"]
         table = []
-        worst = (0.0, None, 0)
+        worst = None
         for k in keys:
             b, a = before.get(k), after.get(k)
             if not b or not a:
                 continue
             table.append([k[0], k[1], number(macs[k]), number(b["base_cycles"]),
                           number(a["dot8_cycles"]), ratio(b["base_cycles"], a["dot8_cycles"])])
-            # The plain version on the new core should take exactly as long
-            # as on the stock core: the changes must not slow it down.
+            # The plain code must take exactly as many cycles on the changed
+            # core as on the stock core: sw/bench.c times every plain version
+            # first, with the same program and data on both cores.
             stock, new = int(b["base_cycles"]), int(a["base_cycles"])
-            if stock and new != stock:
-                diff = (new - stock) / stock * 100
-                if worst[1] is None or abs(diff) > abs(worst[0]):
-                    worst = (diff, k, new - stock)
-        if worst[1] is None:
+            if new != stock and (worst is None or abs(new - stock) > abs(worst[2])):
+                worst = ((new - stock) / stock * 100 if stock else 0.0, k, new - stock)
+        if worst is None:
             same = ("Check: the plain code takes exactly the same number of cycles on both "
                     "cores, so our changes did not slow down anything else.")
-        elif abs(worst[0]) < 0.5:
-            same = ("Check: the plain code takes the same number of cycles on both cores to "
-                    "within %.3f%% (largest difference: %+d cycles, %s %s). The two program "
-                    "builds differ slightly around the timed code, so a few cycles of "
-                    "difference are expected; our changes did not slow down anything else."
-                    % (abs(worst[0]), worst[2], worst[1][0], worst[1][1]))
         else:
-            same = ("Check: the plain code on the changed core differs from the stock core by "
-                    "up to %+.2f%% (%+d cycles, %s %s). Our changes should not affect plain code, "
-                    "so look into this before using these numbers."
-                    % (worst[0], worst[2], worst[1][0], worst[1][1]))
+            same = ("Check FAILED: the plain code takes a different number of cycles on the "
+                    "changed core than on the stock core (largest difference %+d cycles, "
+                    "%+.2f%%, %s %s). Both cores run the same program, and the plain "
+                    "versions all run before any coprocessor instruction, so they should "
+                    "match exactly. Find out why before using these numbers."
+                    % (worst[2], worst[0], worst[1][0], worst[1][1]))
         title = "Before and after, %s" % latency_text(lat)
         md.append("")
         md.append("### " + title.capitalize())
@@ -180,6 +233,7 @@ def main():
         md.append("")
         md.append(same)
         screen += [title + ":", "", text_table(header, table), "", same, ""]
+        md += breakdown(keys, before, after, macs, lat)
 
     # --- Coprocessor version against plain version on the same core ----------
     # Shown when there is no baseline run to compare with.

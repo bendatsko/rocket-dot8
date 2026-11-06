@@ -98,9 +98,10 @@ live_step() {
 }
 
 # Which log lines the long steps show on screen.
-SHOW_BENCH='^(kernel |dot |gemv |gemm |conv3x3 |fir |mlp |TRAP|\[sim\]|%Error|ALL KERNELS|[0-9]+ KERNEL)'
+SHOW_BENCH='^(Pass |kernel |dot |gemv |gemm |conv3x3 |fir |mlp |TRAP|\[sim\]|%Error|ALL KERNELS|[0-9]+ KERNEL)'
 SHOW_VERILOG='^(==>|ERROR)|rror'
 SHOW_BUILD='%Error|error:'
+SHOW_LAYOUT='^(Error|ERROR)|Total cell area|slack \(|pdk.syn.tcl:|dot8.syn.tcl: wrote|dot8.apr.tcl:|do_block_floorplan:|APRDriver, starting|APR checks:|APR FAILED|dump_block_image:|could not get a license|^Layout:'
 
 # Is Java installed? (Asked carefully on macOS, where a plain "java" with no
 # Java installed opens an install pop-up.)
@@ -214,6 +215,35 @@ if verilog_ready; then
                 runs+=("rocket$suffix|After: Rocket with dot8$desc|$LOGS/rocket$suffix.log")
             fi
         done
+    fi
+fi
+
+# --- Chip layout (an extra) ---------------------------------------------------
+# Synthesis and place and route of the coprocessor block. They need Synopsys
+# Design Compiler and Cadence Innovus with licenses: set up for the
+# University of Michigan servers and TSMC 16 nm (other kits: hw/pdk/). On a
+# computer without them this step only says so; nothing else depends on it.
+
+if [ "$MODE" = all ]; then
+    echo
+    echo "Extra: chip layout of the coprocessor (PDK: ${PDK:-tsmc16})"
+    if command -v dc_shell >/dev/null 2>&1; then
+        if live_step "Synthesis (Design Compiler)" "$LOGS/synth.log" \
+            "dot8.syn.tcl: wrote" "$SHOW_LAYOUT" "$MAKE" -C hw synth; then
+            if command -v innovus >/dev/null 2>&1; then
+                live_step "Place and route (Innovus)" "$LOGS/apr.log" \
+                    "^Layout:" "$SHOW_LAYOUT" "$MAKE" -C hw apr
+            else
+                skip "Place and route (Innovus)" "Cadence Innovus is not installed here, or there is no license for it.
+    Run it on the University of Michigan servers (source hw/load_modules.bash, then make apr),
+    or on any machine with Innovus and a license."
+            fi
+        fi
+    else
+        skip "Synthesis and place and route (extra)" "This computer does not have the licensed tools these need (Synopsys Design
+    Compiler and Cadence Innovus). Run them on the University of Michigan servers
+    (source hw/load_modules.bash, then make layout), or on any machine with the
+    tools and licenses. Other process kits: hw/pdk/README.md."
     fi
 fi
 
