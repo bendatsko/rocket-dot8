@@ -180,13 +180,19 @@ Free some space, or put them on a bigger disk: ROCKET_DOT8_TOOLS=/path/to/folder
         tar -xjf "$tmp/micromamba.tar.bz2" -C "$TOOLS/mamba" bin/micromamba
         rm -rf "$tmp"
     fi
+    # micromamba looks for a CUDA install to describe the machine, and stops
+    # with "Permission denied [/usr/local/cuda/version.json]" on servers where
+    # that folder is closed to users. Nothing here uses CUDA: tell it so.
+    export CONDA_OVERRIDE_CUDA=""
     # shellcheck disable=SC2086
     if [ -d "$env/conda-meta" ]; then
-        "$mamba" install -y -r "$TOOLS/mamba" -p "$env" -c conda-forge --override-channels $HOME_PACKAGES
+        "$mamba" install -y -r "$TOOLS/mamba" -p "$env" -c conda-forge --override-channels $HOME_PACKAGES \
+            || die "Installing the tools into $env failed (see above)."
     else
         note "installing into $env (several minutes):"
         note "  Verilator, Icarus Verilog, Java 17, dtc, Yosys, make, GCC, RISC-V GCC"
-        "$mamba" create -y -r "$TOOLS/mamba" -p "$env" -c conda-forge --override-channels $HOME_PACKAGES
+        "$mamba" create -y -r "$TOOLS/mamba" -p "$env" -c conda-forge --override-channels $HOME_PACKAGES \
+            || die "Installing the tools into $env failed (see above)."
     fi
     "$mamba" clean -a -y -r "$TOOLS/mamba" >/dev/null 2>&1 || true
     # conda-forge's RISC-V GCC is named riscv64-conda-linux-gnu-gcc. The
