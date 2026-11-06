@@ -160,7 +160,7 @@ if [ -x "$SPIKE" ]; then
         runs+=("spike|Spike|$LOGS/spike.log")
     fi
 else
-    skip "Spike: instruction counts" "Spike is not installed. ./setup.sh builds it."
+    skip "Spike: instruction counts" "Spike is not installed. ./install.sh builds it."
 fi
 
 # The Rocket Verilog (rocket/generated/baseline and rocket/generated/dot8) is
@@ -188,7 +188,7 @@ if ! verilog_ready; then
         fi
     else
         skip "Rocket: before and after cycle counts" "Java is not installed, so the Rocket Verilog cannot be made.
-    Run ./setup.sh (it installs Java), then make."
+    Run ./install.sh (it installs Java), then make."
     fi
 fi
 

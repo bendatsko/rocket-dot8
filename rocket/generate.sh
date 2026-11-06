@@ -10,7 +10,7 @@
 # with simple port names, see make_wrapper.py), the design's memory map
 # (design.dts), and VERSION.txt.
 #
-# You normally never run this by hand: setup.sh runs it the first time, and
+# You normally never run this by hand: make runs it the first time, and
 # "make" runs it again whenever hw/Dot8RoCC.v, rocket/Dot8Config.scala or this
 # script changes ("make rocket-verilog" does only that check). The results
 # stay on your computer; rocket/generated is not committed to git.
@@ -26,7 +26,7 @@
 #   4. firtool writes the Verilog
 #   5. copy the Verilog into rocket/generated/<design>/ and write RocketTop.sv
 #
-# Needs: Java 11 or newer (17 recommended; setup.sh installs it),
+# Needs: Java 11 or newer (17 recommended; install.sh installs it),
 # git, curl, tar, python3. Runs on Linux x86-64 and macOS (Apple Silicon Macs
 # use the Intel firtool through Rosetta). The first run takes about 15 minutes
 # and about 1 GB of disk (in rocket/.work); later runs are faster. Needs about 6 GB
@@ -61,11 +61,11 @@ if ! java -version >/dev/null 2>&1 && command -v brew >/dev/null 2>&1; then
 fi
 
 for tool in java git curl tar python3; do
-    command -v "$tool" >/dev/null 2>&1 || die "$tool is not installed. Run ./setup.sh first."
+    command -v "$tool" >/dev/null 2>&1 || die "$tool is not installed. Run ./install.sh first."
 done
 JAVA_MAJOR="$(java -version 2>&1 | sed -n 's/.*version "\([0-9]*\).*/\1/p' | head -1)"
 if [ -z "$JAVA_MAJOR" ] || [ "$JAVA_MAJOR" -lt 11 ]; then
-    die "Java 11 or newer is needed (found: $(java -version 2>&1 | head -1)). Run ./setup.sh."
+    die "Java 11 or newer is needed (found: $(java -version 2>&1 | head -1)). Run ./install.sh."
 fi
 if [ "$JAVA_MAJOR" -gt 21 ]; then
     echo "Note: this is Java $JAVA_MAJOR. The build is known to work with Java 17. If step 2 fails, install Java 17."

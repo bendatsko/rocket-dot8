@@ -27,22 +27,25 @@ The tools are the standard ones: **Verilator** and **Icarus Verilog** for simula
 ```sh
 git clone https://github.com/bendatsko/rocket-dot8.git
 cd rocket-dot8
-chmod a+x setup.sh
-./setup.sh
+./install.sh
+make
 ```
 
-**Windows:** get the repo (with Git for Windows, or GitHub's "Download ZIP"), then double-click `setup.bat`. It installs WSL, a Linux system built into Windows, with Ubuntu, and runs `setup.sh` inside it. The first time, it needs administrator permission and a restart. Run `setup.bat` again after the restart. Then do all the work in the **Ubuntu** terminal (Start menu → Ubuntu). See [Windows notes](#windows-notes).
+**Windows:** get the repo (with Git for Windows, or GitHub's "Download ZIP"), then double-click `install.bat`. It installs WSL, a Linux system built into Windows, with Ubuntu, and runs `install.sh` inside it. The first time, it needs administrator permission and a restart. Run `install.bat` again after the restart. Then do all the work in the **Ubuntu** terminal (Start menu → Ubuntu). See [Windows notes](#windows-notes).
 
-`setup.sh` installs and builds everything, with no options to pick:
+Three scripts, each doing one thing:
 
-- Verilator 5, Icarus Verilog, a RISC-V GCC, make, a C/C++ compiler, git, Python 3, Yosys, dtc and Java, from the system's package manager (apt, dnf, pacman, or Homebrew on macOS, which it installs if needed). It asks for your password to install packages.
-- Spike with the coprocessor model, into `~/spike-dot8`.
-- The Rocket Verilog of both designs, into `rocket/generated/` (see [Rocket Verilog](#rocket-verilog)).
-- Then it runs the quick tests (`make check`), which should end with **ALL TESTS PASSED**.
+| Script | What it does | When |
+|---|---|---|
+| `./install.sh` | Installs the tools on this computer, with no options to pick: Verilator 5, Icarus Verilog, a RISC-V GCC, make, a C/C++ compiler, git, Python 3, Yosys, dtc and Java, from the system's package manager (apt, dnf, pacman, or Homebrew on macOS, which it installs if needed; asks for your password), and Spike with the coprocessor model, built into `~/spike-dot8`. It builds nothing inside the repo. 10 to 30 minutes the first time (Spike is the slow part); seconds when run again, since it skips what is already there. | Once per computer |
+| `source setup.sh` | Puts the tools on the terminal's PATH (and, on the University of Michigan servers, loads the chip-layout tool modules), then prints every tool's version and says what is missing. Installs and builds nothing. `make` does not need it: `make` finds the tools by itself. | When you want to run `verilator`, `spike`, `innovus` etc. by hand, or to check the install |
+| `./uninstall.sh` | Removes what `install.sh` installed: `~/.rocket-dot8-tools`, `~/spike-dot8`, the Verilator it built, the lines it added to your shell start-up file, and the packages only this project uses (Verilator, Icarus Verilog, Yosys, dtc, the RISC-V GCC). Keeps the compiler, make, git, Python, Java and Homebrew. | When you want the dependencies gone |
 
-The first run takes roughly 30 to 60 minutes; building Spike and making the Rocket Verilog are the slow parts. Running it again is quick, because it skips anything already done.
+Everything inside the repo is built by `make`, and only when it is missing or older than its sources: the Rocket Verilog (about 15 minutes the first time, see [Rocket Verilog](#rocket-verilog)), the simulators, the benchmark. So after `git pull`, run `make`, not `install.sh`: if the pull changed the RTL, `make` remakes the Rocket Verilog; if not, it goes straight to the tests.
 
-**On a shared server without sudo**, such as the University of Michigan EECS servers, the same `./setup.sh` works without a password: it can't install packages there, so it puts the tools in your home folder instead (`~/.rocket-dot8-tools`, about 4.5 GB), from conda-forge's prebuilt packages: Verilator, Icarus Verilog, Java 17, dtc, Yosys, GCC and a RISC-V GCC (GCC 16.2). `make` finds them there by itself; nothing else on the server changes. On the UMich servers it also loads the chip-layout tool modules (`hw/load_modules.bash`). If your home folder is short on space, put the tools elsewhere: `ROCKET_DOT8_TOOLS=/path/to/folder ./setup.sh`, and run `make` with the same `ROCKET_DOT8_TOOLS`.
+Two terminals can run `make` at the same time as long as they build different things, for example `make all` in one and `make layout` in the other: they write to different folders. Two `make all` at once do not work: they build the same files.
+
+**On a shared server without sudo**, such as the University of Michigan EECS servers, the same `./install.sh` works without a password: it can't install packages there, so it puts the tools in your home folder instead (`~/.rocket-dot8-tools`, about 4.5 GB), from conda-forge's prebuilt packages: Verilator, Icarus Verilog, Java 17, dtc, Yosys, GCC and a RISC-V GCC (GCC 16.2). `make` finds them there by itself; nothing else on the server changes. If your home folder is short on space, put the tools elsewhere: `ROCKET_DOT8_TOOLS=/path/to/folder ./install.sh`, and run `make` with the same `ROCKET_DOT8_TOOLS`.
 
 ## Running everything: `make`
 
@@ -161,13 +164,13 @@ Why it helps: a stock RISC-V core does one multiply-accumulate at a time. In the
 
 Rocket is written in Chisel, a hardware language built on Scala, so its Verilog has to be produced by running Chisel. `rocket/generate.sh` does that with rocket-chip, the official Rocket repository (no Chipyard). It builds both designs from `rocket/Dot8Config.scala` (for "after", it adds our `hw/Dot8RoCC.v`) and writes them to `rocket/generated/baseline/` and `rocket/generated/dot8/`.
 
-You don't run it by hand: `setup.sh` runs it the first time, and `make` runs it again whenever one of its source files changes. The output stays on your computer and is not committed. The first run takes about 15 minutes and needs about 1 GB of disk and 6 GB of RAM.
+You don't run it by hand: `make` runs it when `rocket/generated/` is missing or older than one of its source files. The output stays on your computer and is not committed. The first run takes about 15 minutes and needs about 1 GB of disk and 6 GB of RAM.
 
 What the script uses, all pinned to versions that are known to work together: rocket-chip commit `ece7b9ad` (Sept 2026), Chisel 6.7.0, mill 0.11.1 (rocket-chip's build tool), and firtool 1.75.0 (the Chisel-to-Verilog compiler). Both designs are rocket-chip's standard `DefaultConfig` (one Rocket core, 16 KB instruction and data caches, floating-point unit, 16 MB of memory in the simulation) with two changes the simulation needs and that do not affect speed: the core starts straight at the program, and there is no debug module. "After" adds the coprocessor.
 
 It has run end to end on macOS, on Windows (WSL), and on the University of Michigan servers.
 
-To run everything on GitHub's machines instead (no local install), use **Actions → Full run → Run workflow**. It runs `setup.sh` and `make` on a fresh Ubuntu machine and shows `results/summary.md` on the run's summary page.
+To run everything on GitHub's machines instead (no local install), use **Actions → Full run → Run workflow**. It runs `install.sh` and `make` on a fresh Ubuntu machine and shows `results/summary.md` on the run's summary page.
 
 ## Synthesis and layout
 
@@ -233,7 +236,7 @@ On any computer, `make -C hw gates` gives a quick generic gate count of the same
 
 ## Fast check in Spike
 
-Spike is the standard RISC-V instruction simulator. It runs the full benchmark in seconds, but it counts one cycle per instruction, so it shows instruction counts, not real timing. `setup.sh` builds it, and `make` runs it; on its own: `make -C sw spike`.
+Spike is the standard RISC-V instruction simulator. It runs the full benchmark in seconds, but it counts one cycle per instruction, so it shows instruction counts, not real timing. `install.sh` builds it, and `make` runs it; on its own: `make -C sw spike`.
 
 ## Results
 
@@ -350,7 +353,8 @@ The network from the proposal, with real weights: 784 inputs (a 28x28 image), 12
 ## Repo layout
 
 ```
-setup.sh, setup.bat      install everything (Linux/macOS, Windows)
+install.sh, install.bat  install the tools (Linux/macOS, Windows); uninstall.sh removes them
+setup.sh                 source it: the tools on this terminal's PATH, and a check of every tool
 Makefile                 make (everything), make check (tests only)
 tools/run_all.sh         what make runs, step by step
 tools/summarize.py       turns the benchmark runs into results/summary.md and the CSV files
@@ -373,7 +377,7 @@ rocket/make_wrapper.py   gives each generated design simple port names (RocketTo
 rocket/harness/          simulation memory, console, run loop, and a self-test
 rocket/generated/        the Rocket Verilog, made on your computer (not in git)
 tools/spike-dot8/        the coprocessor as a Spike model, and a script that builds Spike with it
-.github/workflows/       GitHub Action "Full run": setup.sh and make on GitHub's machines
+.github/workflows/       GitHub Action "Full run": install.sh and make on GitHub's machines
 results/                 what make writes: summary.md and the CSV files (in git), logs/ (not in git)
 hw/synth/results_tsmc16/ synthesis output: netlist, SDC, SDF, report (in git)
 hw/apr/results_tsmc16/   place-and-route output: GDS, netlists, SDF, LEF, .lib, reports (in git)
@@ -381,12 +385,12 @@ hw/apr/results_tsmc16/   place-and-route output: GDS, netlists, SDF, LEF, .lib, 
 
 ## Windows notes
 
-- Everything runs inside Ubuntu (WSL). Open **Ubuntu** from the Start menu. `setup.bat` prints the `cd` command for your repo folder; your C: drive is under `/mnt/c`.
+- Everything runs inside Ubuntu (WSL). Open **Ubuntu** from the Start menu. `install.bat` prints the `cd` command for your repo folder; your C: drive is under `/mnt/c`.
 - Building the Rocket simulation is several times faster when the repo lives in Ubuntu's own folders instead of on the C: drive. To set that up, in Ubuntu:
 
   ```sh
   sudo apt install -y gh && gh auth login
-  gh repo clone bendatsko/rocket-dot8 ~/rocket-dot8 && cd ~/rocket-dot8 && ./setup.sh
+  gh repo clone bendatsko/rocket-dot8 ~/rocket-dot8 && cd ~/rocket-dot8 && ./install.sh && make
   ```
 
   Then use that copy, and not the one on C:, from now on.
@@ -394,8 +398,8 @@ hw/apr/results_tsmc16/   place-and-route output: GDS, netlists, SDF, LEF, .lib, 
 
 ## Troubleshooting
 
-- **A command is "not found" right after setup**: close the terminal and open a new one.
-- **`./setup.sh: Permission denied`**: run `bash setup.sh` instead (the same goes for the other `.sh` scripts).
+- **A command is "not found" right after `install.sh`**: close the terminal and open a new one, or run `source setup.sh`.
+- **`./install.sh: Permission denied`**: run `bash install.sh` instead (the same goes for the other `.sh` scripts).
 - **`TRAP: mcause=...`** in the program's output: the program crashed. The lines after it say why. `mcause=2` (illegal instruction) on a dot8 instruction means the coprocessor is not attached to the core. `mcause=4` or `6` means a misaligned load or store: `dot8_load()` needs an 8-byte-aligned address.
 - **`TIMEOUT`**: the program did not finish within the cycle limit. Raise it with `ARGS=+max-cycles=N`. If the program printed nothing at all, run it with `ARGS=+trace-mem`: the first requests should be reads from 0x80000000, where the program starts. If there are none, the core did not start.
 - **A failed assertion** inside the Rocket design stops the simulation with a message naming the Verilog file and line.

@@ -1,7 +1,7 @@
 # rocket/generated
 
 The two Rocket designs as Verilog, made on your own computer by
-`rocket/generate.sh`. `setup.sh` makes them the first time, and `make` makes
+`rocket/generate.sh`. `make` makes them the first time, and makes
 them again whenever one of the files they come from changes
 (`hw/Dot8RoCC.v`, `rocket/Dot8Config.scala`, `rocket/generate.sh`,
 `rocket/make_wrapper.py`). They are not committed to git.

@@ -1,0 +1,57 @@
+# Runs everything on GitHub's machines, the same way a teammate would:
+# install.sh, then make. results/summary.md appears on the run's summary page,
+# and the whole results folder can be downloaded from the run.
+#
+# Start it by hand: GitHub -> Actions -> "Full run" -> "Run workflow".
+# Tick "Also run on macOS and Ubuntu 22.04" to test install.sh there too
+# (slower, and macOS minutes count ten times against the free allowance).
+
+name: Full run
+
+on:
+  workflow_dispatch:
+    inputs:
+      other_systems:
+        description: "Also run on macOS and Ubuntu 22.04"
+        type: boolean
+        default: false
+
+jobs:
+  run:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ inputs.other_systems && fromJSON('["ubuntu-24.04", "ubuntu-22.04", "macos-14"]') || fromJSON('["ubuntu-24.04"]') }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache the Scala/Chisel downloads and the rocket-chip build
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/coursier
+            ~/.cache/mill
+            rocket/.work
+          key: rocket-${{ runner.os }}-${{ hashFiles('rocket/generate.sh') }}
+
+      - name: install.sh
+        run: bash install.sh
+
+      - name: make
+        run: make MAX_CYCLES=100000000
+
+      - name: Show the results
+        if: always()
+        run: |
+          if [ -f results/summary.md ]; then cat results/summary.md >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: results-${{ matrix.os }}
+          path: |
+            results
+            rocket/.work/elaborate-*/elaborate.log
+          if-no-files-found: ignore

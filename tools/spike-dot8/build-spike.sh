@@ -7,7 +7,7 @@
 #   cd sw && make spike                      runs the benchmark in it
 #
 # Needs git, a C++ compiler, make, and the device tree compiler (dtc).
-# setup.sh installs those and then runs this script.
+# install.sh installs those and then runs this script.
 #
 # Current Spike cannot load extensions from a separate library (it crashes with
 # 'Plugin "imsic_mmio" already registered'), so the model is compiled into
