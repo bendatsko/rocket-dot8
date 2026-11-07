@@ -1,4 +1,4 @@
- *** Starting Verify Geometry (MEM: 7049.5) ***
+ *** Starting Verify Geometry (MEM: 7434.5) ***
 
 **WARN: (IMPVFG-257):	setVerifyGeometryMode/verifyGeometry command is obsolete and should not be used any more. It still works in this release but will be removed in future release. You should change to use set_verify_drc_mode/verify_drc which is the replacement tool for verifyGeometry.
 **ERROR: (IMPVFG-250):	This design uses metal and cut layer DRC rules for a process node of 20nm and below that are not supported by verifyGeometry. You should use verify_drc to check those layers DRC rules for 20nm and below or use verifyGeometry -skip_verify_drc_checks to check implant and diffusion layer DRC rules.

@@ -1,0 +1,1 @@
+signal nets: 0 open(s) (/n/elk/z/bdatsko/Documents/rocket-dot8/hw/apr/results_tsmc16/dot8_block/reports/dot8_block_signal_connectivity.rpt); power: VDD in 1 piece(s) of rings/stripes/rails, VSS in 1, 0 dangling wire(s), 81 well-pin band(s) not counted (/n/elk/z/bdatsko/Documents/rocket-dot8/hw/apr/results_tsmc16/dot8_block/reports/dot8_block_power_connectivity.rpt)

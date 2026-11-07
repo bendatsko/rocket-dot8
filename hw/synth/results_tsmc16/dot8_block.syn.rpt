@@ -4,7 +4,7 @@
 Report : area
 Design : dot8_block
 Version: S-2021.06-SP1
-Date   : Fri Nov  6 03:58:29 2026
+Date   : Fri Nov  6 21:55:38 2026
 ****************************************
 
 Library(s) Used:
@@ -40,7 +40,7 @@ Report : power
         -analysis_effort low
 Design : dot8_block
 Version: S-2021.06-SP1
-Date   : Fri Nov  6 03:58:29 2026
+Date   : Fri Nov  6 21:55:39 2026
 ****************************************
 
 
@@ -94,7 +94,7 @@ Total              1.2756 mW         0.6433 mW     3.7895e+04 nW         1.9567 
 Report : cell
 Design : dot8_block
 Version: S-2021.06-SP1
-Date   : Fri Nov  6 03:58:29 2026
+Date   : Fri Nov  6 21:55:39 2026
 ****************************************
 
 Attributes:
@@ -5753,7 +5753,7 @@ Report : constraint
         -all_violators
 Design : dot8_block
 Version: S-2021.06-SP1
-Date   : Fri Nov  6 03:58:29 2026
+Date   : Fri Nov  6 21:55:39 2026
 ****************************************
 
 
@@ -5776,7 +5776,7 @@ Report : timing
         -max_paths 20
 Design : dot8_block
 Version: S-2021.06-SP1
-Date   : Fri Nov  6 03:58:29 2026
+Date   : Fri Nov  6 21:55:39 2026
 ****************************************
 
 Operating Conditions: tt0p8v25c   Library: tcbn16ffcllbwp16p90tt0p8v25c_ccs

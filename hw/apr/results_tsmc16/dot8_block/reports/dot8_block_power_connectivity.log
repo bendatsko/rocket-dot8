@@ -1,0 +1,27 @@
+VERIFY_CONNECTIVITY use new engine.
+
+******** Start: VERIFY CONNECTIVITY ********
+Start Time: Fri Nov  6 22:07:26 2026
+
+Design Name: dot8_block
+Database Units: 2000
+Design Boundary: (0.0000, 0.0000) (59.0400, 59.0400)
+Error Limit = 100000; Warning Limit = 100000
+Check specified nets
+Use 8 pthreads
+Net VSS: has special routes with opens, has regular routing with opens.
+Net VDD: has special routes with opens, has regular routing with opens.
+
+Begin Summary 
+    2 Problem(s) (IMPVFC-200): Special Wires: Pieces of the net are not connected together.
+    81 Problem(s) (IMPVFC-92): Pieces of the net are not connected together.
+    83 total info(s) created.
+End Summary
+
+End Time: Fri Nov  6 22:07:26 2026
+Time Elapsed: 0:00:00.0
+
+******** End: VERIFY CONNECTIVITY ********
+  Verification Complete : 83 Viols.  0 Wrngs.
+  (CPU Time: 0:00:00.1  MEM: 0.000M)
+

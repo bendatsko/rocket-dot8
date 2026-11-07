@@ -1,0 +1,23 @@
+VERIFY_CONNECTIVITY use new engine.
+
+******** Start: VERIFY CONNECTIVITY ********
+Start Time: Fri Nov  6 22:07:25 2026
+
+Design Name: dot8_block
+Database Units: 2000
+Design Boundary: (0.0000, 0.0000) (59.0400, 59.0400)
+Error Limit = 1000000; Warning Limit = 500000
+Check specified nets
+Use 8 pthreads
+
+Begin Summary 
+  Found no problems or warnings.
+End Summary
+
+End Time: Fri Nov  6 22:07:25 2026
+Time Elapsed: 0:00:00.0
+
+******** End: VERIFY CONNECTIVITY ********
+  Verification Complete : 0 Viols.  0 Wrngs.
+  (CPU Time: 0:00:00.1  MEM: 0.000M)
+
