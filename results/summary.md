@@ -1,6 +1,6 @@
 # rocket-dot8 results
 
-Written by `make` on 2026-11-06 04:52 from these runs: Spike, Before: stock Rocket, After: Rocket with dot8, Before: stock Rocket, memory +40, After: Rocket with dot8, memory +40.
+Written by `make` on 2026-11-06 20:24 from these runs: Spike, Before: stock Rocket, After: Rocket with dot8, Before: stock Rocket, memory +40, After: Rocket with dot8, memory +40.
 
 Benchmark program compiled with GCC 16.2.0.
 
