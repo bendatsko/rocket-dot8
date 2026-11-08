@@ -49,15 +49,14 @@ ROWS = [
 ]
 DELAY = 40      # the second memory delay "make" runs
 
-# Colors: categorical slots 1 and 2 of the dataviz reference palette
-# (validated together, light surface). Ink and grid from the same palette.
-C_FAST = "#2a78d6"     # no extra memory delay
-C_SLOW = "#eb6834"     # memory +40 cycles
-INK = "#0b0b0b"
-INK2 = "#52514e"
-MUTED = "#898781"
-GRID = "#e1e0d9"
-AXIS = "#c3c2b7"
+# The look of the JSSC paper's plots and of the slides: Arial, black boxed
+# axes with the ticks inside, pure blue and red.
+C_FAST = "#0000FF"     # no extra memory delay
+C_SLOW = "#FF0000"     # memory +40 cycles
+INK = "#000000"
+INK2 = "#000000"
+MUTED = "#808080"
+AXIS = "#000000"
 
 
 def read(path):
@@ -193,13 +192,12 @@ Kernel & Shape & MACs & Before & After & Speedup & Instr. & Cyc./instr. & Speedu
 
 
 def style(ax, k):
-    for s in ("top", "right"):
-        ax.spines[s].set_visible(False)
-    for s in ("left", "bottom"):
+    for s in ("top", "right", "left", "bottom"):
         ax.spines[s].set_color(AXIS)
         ax.spines[s].set_linewidth(0.8 * k)
-    ax.tick_params(colors=INK2, labelsize=7.5 * k, length=0)
-    ax.grid(color=GRID, linewidth=0.6 * k)
+    ax.tick_params(colors=INK2, labelsize=7.5 * k, direction="in", length=3 * k, width=0.8 * k,
+                   top=True, right=True)
+    ax.grid(False)
     ax.set_axisbelow(True)
 
 
@@ -216,6 +214,7 @@ def speedup_panel(ax, data, k=1.0):
     ax.set_ylim(-0.6, n - 0.4)
     ax.set_yticks(ys)
     ax.set_yticklabels(labels)
+    ax.tick_params(axis="y", length=0)                   # rows are labels, not values
     ax.set_xlabel("speedup (cycles before / cycles after)", color=INK2, fontsize=7.5 * k)
     ax.grid(axis="y", visible=False)
     ax.xaxis.set_major_locator(matplotlib.ticker.MultipleLocator(2))
@@ -266,7 +265,9 @@ def legend(fig, ax, k, ncol=2):
 
 
 def plot(data):
-    plt.rcParams["font.family"] = "DejaVu Sans"
+    plt.rcParams["font.family"] = "sans-serif"
+    plt.rcParams["font.sans-serif"] = ["Arial", "Liberation Sans", "Helvetica", "DejaVu Sans"]
+    plt.rcParams["pdf.fonttype"] = 42                    # embed the font whole, as IEEE asks
     fig, (a1, a2) = plt.subplots(1, 2, figsize=(7.0, 3.1),
                                  gridspec_kw={"width_ratios": [1.25, 1]})
     for ax in (a1, a2):

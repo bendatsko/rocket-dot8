@@ -372,8 +372,9 @@ hw/load_modules.bash     loads Design Compiler, Innovus and Calibre on the Unive
 sw/                      benchmark, kernels, dot8.h, and rt/ (runtime for RISC-V)
 sw/mnist_net.h           the digit network's trained weights and 10 test digits (made by tools/mnist/train.py)
 tools/mnist/train.py     trains the digit network and writes sw/mnist_net.h
-report/                  the final report: report.tex, report.pdf, report.docx (the same report for
-                         Google Docs, made by to_docx.py), and build.sh, which remakes the report,
+report/                  the final report in the IEEE journal format: report.tex, report.pdf,
+                         report.docx (the same report in the JSSC paper's Word template,
+                         JSSC-template.docx, made by to_docx.py), and build.sh, which remakes the report,
                          its table, figures and numbers from results/, then the .docx, the layout
                          pictures and the slides
 slides/                  the presentation: build.py writes rocket-dot8.pptx (for PowerPoint or Google

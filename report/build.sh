@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # build.sh - makes the report and the slides from a results folder:
 #
-#   report/report.pdf        the report (LaTeX); this is what gets handed in
-#   report/report.docx       the same report as a Word file, for Google Docs
+#   report/report.pdf        the report (LaTeX, IEEE journal format); this is
+#                            what gets handed in
+#   report/report.docx       the same report as a Word file, in the JSSC
+#                            paper's Word template (report/JSSC-template.docx)
 #   slides/rocket-dot8.pptx  the presentation, on the ISSCC slide template,
 #                            for PowerPoint or Google Slides
 #
@@ -19,10 +21,10 @@
 # the layout pictures already in report/generated/ (they are committed).
 #
 # Needs: Python 3 with matplotlib, python-docx and python-pptx (and klayout,
-# numpy and Pillow for the layout pictures); LaTeX with latexmk (TeX Live or
-# MacTeX); pandoc; poppler (pdftoppm).
+# numpy and Pillow for the layout pictures); LaTeX with latexmk and the
+# IEEEtran class (full TeX Live or MacTeX have both); pandoc; poppler (pdftoppm).
 #   macOS:  brew install pandoc poppler && pip3 install python-docx python-pptx klayout
-#   Ubuntu: sudo apt install pandoc poppler-utils && pip3 install python-docx python-pptx klayout
+#   Ubuntu: sudo apt install pandoc poppler-utils texlive-publishers && pip3 install python-docx python-pptx klayout
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
