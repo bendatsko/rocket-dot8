@@ -1,18 +1,38 @@
 #!/usr/bin/env bash
-# build.sh - makes report/report.pdf from a results folder.
+# build.sh - makes the report and the slides from a results folder:
+#
+#   report/report.pdf        the report (LaTeX); this is what gets handed in
+#   report/report.docx       the same report as a Word file, for Google Docs
+#   slides/rocket-dot8.pptx  the presentation, on the ISSCC slide template,
+#                            for PowerPoint or Google Slides
 #
 #   bash report/build.sh              uses results/ (what "make" wrote)
 #   bash report/build.sh <folder>     uses another results folder
 #
 # report/figures.py turns the results into the table, the figures and one
-# LaTeX macro per number (report/generated/), so every number in the report
-# comes from that run. Then LaTeX builds the PDF.
-# Needs Python 3 with matplotlib, and LaTeX with latexmk (TeX Live or MacTeX).
+# LaTeX macro per number (report/generated/), so every number in all three
+# files comes from that run. Then LaTeX builds the PDF, report/to_docx.py
+# converts the LaTeX to .docx (pandoc), hw/apr/render_gds.py renders the
+# layout (GDS) for the slides, and slides/build.py writes the deck.
+#
+# render_gds.py needs the Python package klayout. Without it, the deck uses
+# the layout pictures already in report/generated/ (they are committed).
+#
+# Needs: Python 3 with matplotlib, python-docx and python-pptx (and klayout,
+# numpy and Pillow for the layout pictures); LaTeX with latexmk (TeX Live or
+# MacTeX); pandoc; poppler (pdftoppm).
+#   macOS:  brew install pandoc poppler && pip3 install python-docx python-pptx klayout
+#   Ubuntu: sudo apt install pandoc poppler-utils && pip3 install python-docx python-pptx klayout
 
 set -euo pipefail
 cd "$(dirname "$0")/.."
 python3 report/figures.py "${1:-results}"
-cd report
-latexmk -pdf -interaction=nonstopmode -halt-on-error report.tex
-latexmk -c report.tex
+( cd report && latexmk -pdf -interaction=nonstopmode -halt-on-error report.tex && latexmk -c report.tex )
 echo "Wrote report/report.pdf"
+python3 report/to_docx.py
+if python3 -c "import klayout.db, numpy, PIL" 2>/dev/null; then
+    python3 hw/apr/render_gds.py
+else
+    echo "build.sh: no klayout for Python (pip3 install klayout); the slides use the layout pictures in report/generated/"
+fi
+python3 slides/build.py "${1:-results}"

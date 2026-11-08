@@ -11,7 +11,6 @@ Reads   <results>/rocket-baseline.csv, rocket.csv           (no extra delay)
 Writes  report/generated/numbers.tex       one LaTeX macro per number
         report/generated/table_results.tex the results table
         report/generated/fig_results.pdf   speedups, and where they come from
-        report/generated/fig_*.png         the same plots, for the slides
 
 Needs Python 3 with matplotlib. report/build.sh runs this, then LaTeX.
 """
@@ -204,7 +203,7 @@ def style(ax, k):
     ax.set_axisbelow(True)
 
 
-# k scales every font and line: 1 for the report, larger for the slides.
+# k scales every font and line (1 in the report).
 def speedup_panel(ax, data, k=1.0):
     labels = ["%s, %s" % (r["kname"], r["shape"]) for r in data]
     n = len(data)
@@ -220,12 +219,12 @@ def speedup_panel(ax, data, k=1.0):
     ax.set_xlabel("speedup (cycles before / cycles after)", color=INK2, fontsize=7.5 * k)
     ax.grid(axis="y", visible=False)
     ax.xaxis.set_major_locator(matplotlib.ticker.MultipleLocator(2))
-    # Direct labels on the headline rows only (the slides show them beside the chart).
+    # Direct labels on the headline rows only.
     for r, y in zip(data, ys):
-        if r["short"] in ("DotL", "Net") and k < 2:
+        if r["short"] in ("DotL", "Net"):
             ax.text(max(r["sp"], r["spd"]) + 0.25, y, "%.1fx / %.1fx" % (r["sp"], r["spd"]),
                     va="center", fontsize=6.5 * k, color=INK)
-    ax.set_xlim(0, max(max(r["sp"], r["spd"]) for r in data) * (1.3 if k < 2 else 1.08))
+    ax.set_xlim(0, max(max(r["sp"], r["spd"]) for r in data) * 1.3)
 
 
 def breakdown_panel(ax, data, k=1.0):
@@ -260,9 +259,9 @@ def breakdown_panel(ax, data, k=1.0):
                 textcoords="offset points", fontsize=6.5 * k, color=INK)
 
 
-def legend(fig, ax, k):
+def legend(fig, ax, k, ncol=2):
     handles, labels = ax.get_legend_handles_labels()
-    fig.legend(handles, labels, loc="upper center", ncol=2, fontsize=7.5 * k, frameon=False,
+    fig.legend(handles, labels, loc="upper center", ncol=ncol, fontsize=7.5 * k, frameon=False,
                bbox_to_anchor=(0.5, 1.0))
 
 
@@ -280,18 +279,6 @@ def plot(data):
     fig.tight_layout(w_pad=2.0, rect=(0, 0, 1, 0.94))
     fig.savefig(os.path.join(OUT, "fig_results.pdf"))
     plt.close(fig)
-
-    # The same two plots, one per image, with larger type, for the slides.
-    k = 2.5
-    for name, fn, size in [("fig_speedup.png", speedup_panel, (8.0, 6.24)),
-                           ("fig_breakdown.png", breakdown_panel, (6.4, 6.24))]:
-        fig, ax = plt.subplots(figsize=size)
-        style(ax, k)
-        fn(ax, data, k)
-        legend(fig, ax, k)
-        fig.tight_layout(rect=(0, 0, 1, 0.93))
-        fig.savefig(os.path.join(OUT, name), dpi=200)
-        plt.close(fig)
 
 
 if __name__ == "__main__":

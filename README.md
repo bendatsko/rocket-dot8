@@ -18,7 +18,7 @@ The tools are the standard ones: **Verilator** and **Icarus Verilog** for simula
 | Rocket simulation in Verilator (`rocket/`), before and after | Done. Runs on macOS, Windows (WSL) and the University of Michigan servers. |
 | Before/after cycle counts on Rocket | Done: 12.7x faster on a long dot product, 8.4x on the digit network per image (5.9x with slow memory). See [Results](#results). |
 | Synthesis and layout (`make synth`, `make apr`) | Synthesis done (TSMC 16 nm): 951 µm², meets 1 GHz. Place and route: the first run had DRC errors and a damaged GDS; the flow is fixed and needs one more run on the server. See [Synthesis and layout](#synthesis-and-layout). |
-| Final report (`report/report.pdf`) and slides | Done, from these results. |
+| Final report (`report/report.pdf`, also `report/report.docx`) and slides (`slides/rocket-dot8.pptx`) | Done, from these results. `bash report/build.sh` remakes all three. |
 
 ## Setup (once per computer)
 
@@ -209,6 +209,8 @@ What gets laid out is `dot8_block` (`hw/dot8_block.v`): `Dot8RoCC` exactly as it
 | `make synth` | `hw/synth/results_<PDK>/dot8_block.syn.v` (netlist), `.sdc`, `.sdf`, and `.syn.rpt` (area, power, cells, timing). Area and the worst path also print on screen. |
 | `make apr` | `hw/apr/results_<PDK>/dot8_block/`: the GDS, netlists, `reports/` (timing, gate count, DRC, connectivity) and `dot8_block.layout.gif`, a picture of the finished block. The picture needs a display, so run it from a VNC session. |
 
+`hw/apr/render_gds.py` turns the finished GDS into pictures and numbers for the slides, with no license or display (it needs only `pip3 install klayout`): `report/generated/layout_die.png` (the whole block, every layer), `layout_cells.png` (one full adder: fins, gates, contacts and first metal), and `layout_stats.json` (size, transistors, cells, flip-flops, and the timing, DRC and area from the reports). `bash report/build.sh` runs it when klayout is installed.
+
 `make apr` fails unless Innovus's routing (DRC), geometry and connectivity checks come out clean. Connectivity means every signal net connected, and VDD and VSS each one piece of rings, stripes and rails with no dangling wire (the check of Ben's supervisor flow). The die is exactly square; `make apr BLOCK_ASPECT=2` makes it twice as wide as tall.
 
 This output is committed to git, so everyone can open the GDS in KLayout and read the reports: everything in `hw/synth/results_<PDK>/` and `hw/apr/results_<PDK>/`, except the logs and Innovus's saved databases (`dbsave/`, hundreds of MB). The GDS and the netlists hold TSMC 16 nm library data, so keep the repository private.
@@ -363,14 +365,19 @@ hw/tb/tb_dot8.v          testbench for the coprocessor alone
 hw/dot8_block.v          the coprocessor with only the pins it uses, for synthesis and layout
 hw/synth/                Design Compiler scripts
 hw/apr/                  Innovus scripts and the APR driver
+hw/apr/render_gds.py     renders the finished GDS for the slides and counts its transistors
 hw/pdk/                  one settings file per process kit (tsmc16.tcl, template.tcl)
 hw/load_modules.bash     loads Design Compiler, Innovus and Calibre on the University of Michigan servers
                          (setup.sh and make layout source it there)
 sw/                      benchmark, kernels, dot8.h, and rt/ (runtime for RISC-V)
 sw/mnist_net.h           the digit network's trained weights and 10 test digits (made by tools/mnist/train.py)
 tools/mnist/train.py     trains the digit network and writes sw/mnist_net.h
-report/                  the final report: report.tex, report.pdf, and build.sh, which remakes
-                         its table, figures and numbers from results/
+report/                  the final report: report.tex, report.pdf, report.docx (the same report for
+                         Google Docs, made by to_docx.py), and build.sh, which remakes the report,
+                         its table, figures and numbers from results/, then the .docx, the layout
+                         pictures and the slides
+slides/                  the presentation: build.py writes rocket-dot8.pptx (for PowerPoint or Google
+                         Slides) on the ISSCC 2025 slide template, from results/ and the layout pictures
 rocket/Dot8Config.scala  the two Rocket designs: stock (before) and with our coprocessor (after)
 rocket/generate.sh       makes rocket/generated/ (the Rocket Verilog of both designs)
 rocket/make_wrapper.py   gives each generated design simple port names (RocketTop.sv)

@@ -39,6 +39,8 @@ Makefile text eol=lf
 *.tgz    binary
 *.zip    binary
 *.pdf    binary
+*.docx   binary
+*.pptx   binary
 *.png    binary
 *.gif    binary
 *.jpg    binary
