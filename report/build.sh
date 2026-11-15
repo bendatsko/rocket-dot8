@@ -15,10 +15,14 @@
 # LaTeX macro per number (report/generated/), so every number in all three
 # files comes from that run. Then LaTeX builds the PDF, report/to_docx.py
 # converts the LaTeX to .docx (pandoc), hw/apr/render_gds.py renders the
-# layout (GDS) for the slides, and slides/build.py writes the deck.
+# layout (GDS) for the slides, tools/waves.py draws the waveforms, and
+# slides/build.py writes the deck.
 #
 # render_gds.py needs the Python package klayout. Without it, the deck uses
 # the layout pictures already in report/generated/ (they are committed).
+# tools/waves.py records one dot product on both simulated cores for the
+# waveform slide; it needs the Rocket Verilog (make) and pywellen. Without
+# them, the deck uses the committed slide_waves.png and waves.json.
 #
 # Needs: Python 3 with matplotlib, python-docx and python-pptx (and klayout,
 # numpy and Pillow for the layout pictures); LaTeX with latexmk and the
@@ -36,5 +40,10 @@ if python3 -c "import klayout.db, numpy, PIL" 2>/dev/null; then
     python3 hw/apr/render_gds.py
 else
     echo "build.sh: no klayout for Python (pip3 install klayout); the slides use the layout pictures in report/generated/"
+fi
+if [ -f rocket/generated/dot8/RocketTop.sv ] && python3 -c "import pywellen" 2>/dev/null; then
+    python3 tools/waves.py
+else
+    echo "build.sh: no rocket/generated/ (run make) or no pywellen (pip3 install pywellen); the slides use the waveforms in report/generated/"
 fi
 python3 slides/build.py "${1:-results}"

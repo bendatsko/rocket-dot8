@@ -7,6 +7,9 @@
 #   make spike           build, then run it in Spike (instruction counts)
 #   make rocket          build, then run it on the simulated Rocket core
 #                        (real cycle counts; needs rocket/generated, see README)
+#   make wave            build the small program for the waveform picture
+#                        (build/wave.hex and build/wave-baseline.hex; one dot
+#                        product of 64 numbers; tools/waves.py runs it)
 #   make clean
 #
 # Add QUICK=1 to any RISC-V target to run only the small sizes, and
@@ -73,7 +76,7 @@ ifeq ($(DESIGN),dot8)
 SPIKE_FLAGS += --extension=dot8
 endif
 
-.PHONY: host riscv spike rocket check-riscv-cc clean
+.PHONY: host riscv spike rocket wave check-riscv-cc clean
 
 host: build/bench_host
 	./build/bench_host
@@ -98,6 +101,19 @@ $(ELF): $(SRC) $(HDR) $(RT) | check-riscv-cc
 # Memory image for the Rocket simulation: one byte per entry, addresses
 # relative to 0x80000000 (Verilog $readmemh format).
 $(HEX): $(ELF)
+	$(RISCV_OBJCOPY) -O verilog --change-addresses=-0x80000000 $< $@
+
+wave: build/wave.hex build/wave-baseline.hex
+
+build/wave.elf: wave.c kernels.c $(HDR) $(RT) | check-riscv-cc
+	mkdir -p build
+	$(RISCV_CC) $(filter-out -DBASELINE,$(RISCV_CFLAGS)) $(RISCV_LDFLAGS) -o $@ rt/crt0.S rt/rt.c kernels.c wave.c -lgcc
+
+build/wave-baseline.elf: wave.c kernels.c $(HDR) $(RT) | check-riscv-cc
+	mkdir -p build
+	$(RISCV_CC) $(filter-out -DBASELINE,$(RISCV_CFLAGS)) -DBASELINE $(RISCV_LDFLAGS) -o $@ rt/crt0.S rt/rt.c kernels.c wave.c -lgcc
+
+build/wave.hex build/wave-baseline.hex: build/%.hex: build/%.elf
 	$(RISCV_OBJCOPY) -O verilog --change-addresses=-0x80000000 $< $@
 
 spike: $(ELF)

@@ -1,0 +1,7 @@
+{
+ "n": 64,
+ "plain_8_macs_cycles": 109,
+ "dot8_64_macs_cycles": 60,
+ "dot8_call_cycles": 71,
+ "window_cycles": 113
+}

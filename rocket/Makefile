@@ -14,7 +14,9 @@
 # Options:
 #   ARGS="+latency=40"            extra memory delay, in cycles
 #   ARGS="+max-cycles=1000000"    give up after this many cycles
-#   TRACE=1                       build with waveform recording, then run with
+#   TRACE=1                       build with waveform recording (into
+#                                 build/<design>-waves/, so the normal
+#                                 simulator stays), then run with
 #                                 ARGS=+waves=out.fst (open it in GTKWave)
 #
 # The Rocket Verilog in generated/<design>/ comes from generate.sh, which
@@ -29,7 +31,12 @@ GEN      = generated/$(DESIGN)
 GEN_SRC  = $(sort $(wildcard $(GEN)/*.sv $(GEN)/*.v))
 HARNESS  = harness/axi_mem.v harness/axi_tohost.v harness/tb_rocket.v
 MAIN     = $(CURDIR)/harness/sim_main.cpp
-SIM      = build/$(DESIGN)/rocket-sim
+ifeq ($(TRACE),1)
+BUILD    = build/$(DESIGN)-waves
+else
+BUILD    = build/$(DESIGN)
+endif
+SIM      = $(BUILD)/rocket-sim
 ifeq ($(DESIGN),baseline)
 PROGRAM ?= ../sw/build/bench-baseline.hex
 else
@@ -56,8 +63,13 @@ VFLAGS = --cc --exe --build -j 0 --top-module tb_rocket \
          --timescale 1ns/1ps --max-num-width 1048576 \
          +define+PRINTF_COND=0
 
+# Waveforms (FST). Verilator's FST writer needs the zlib and LZ4 headers and
+# libraries. With the tools ./install.sh puts in the home folder, they sit
+# next to verilator, where the compiler does not look by itself.
 ifeq ($(TRACE),1)
-VFLAGS += --trace-fst
+VPREFIX := $(abspath $(dir $(shell command -v $(VERILATOR)))..)
+VFLAGS += --trace-fst -CFLAGS -I$(VPREFIX)/include \
+          -LDFLAGS "-L$(VPREFIX)/lib -Wl,-rpath,$(VPREFIX)/lib -llz4 -lz"
 endif
 
 .PHONY: sim run test clean
@@ -70,8 +82,8 @@ $(SIM): $(GEN_SRC) $(HARNESS) $(MAIN) Makefile
 	    echo "The Rocket Verilog has not been made yet. Make it with: make rocket-verilog (in the top folder)"; \
 	    exit 1; \
 	fi
-	mkdir -p build/$(DESIGN)
-	$(VERILATOR) $(VFLAGS) -Mdir build/$(DESIGN)/obj -o ../rocket-sim $(GEN_SRC) $(HARNESS) $(MAIN)
+	mkdir -p $(BUILD)
+	$(VERILATOR) $(VFLAGS) -Mdir $(BUILD)/obj -o ../rocket-sim $(GEN_SRC) $(HARNESS) $(MAIN)
 
 run: $(SIM)
 	@if [ ! -f "$(PROGRAM)" ]; then \

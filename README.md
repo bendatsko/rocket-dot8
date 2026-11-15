@@ -124,7 +124,7 @@ Options for single Rocket runs, added to the `make -C sw rocket` line:
 - `ARGS=+latency=40` adds 40 cycles of delay to every memory access.
 - `ARGS=+max-cycles=N` changes the cycle limit (default 300 million).
 - `ARGS=+trace-mem` prints every memory request the core makes.
-- To record waveforms, build with `make -C rocket clean sim TRACE=1` (add `DESIGN=baseline` for the stock core), then add `ARGS=+waves=out.fst` and open `out.fst` in GTKWave.
+- To record waveforms, add `TRACE=1` (and `DESIGN=baseline` for the stock core) and `ARGS=+waves=out.fst`, then open `out.fst` in GTKWave. The recording simulator builds into `rocket/build/<design>-waves/`, so the normal one stays as it is.
 
 ## How it fits together
 
@@ -210,6 +210,8 @@ What gets laid out is `dot8_block` (`hw/dot8_block.v`): `Dot8RoCC` exactly as it
 | `make apr` | `hw/apr/results_<PDK>/dot8_block/`: the GDS, netlists, `reports/` (timing, gate count, DRC, connectivity) and `dot8_block.layout.gif`, a picture of the finished block. The picture needs a display, so run it from a VNC session. |
 
 `hw/apr/render_gds.py` turns the finished GDS into pictures and numbers for the slides, with no license or display (it needs only `pip3 install klayout`): `report/generated/layout_die.png` (the whole block, every layer), `layout_cells.png` (one full adder: fins, gates, contacts and first metal), and `layout_stats.json` (size, transistors, cells, flip-flops, and the timing, DRC and area from the reports). `bash report/build.sh` runs it when klayout is installed.
+
+`tools/waves.py` draws the waveform slide: one dot product of 64 numbers (`sw/wave.c`, built by `make -C sw wave`), recorded cycle by cycle on both simulated cores (`make -C rocket sim TRACE=1`, which builds into `rocket/build/<design>-waves/` and leaves the normal simulator alone). It reads the clock, each retired instruction, the multiplier's busy state and dot8's commands from the waveforms and writes `report/generated/slide_waves.png` and `waves.json`. It needs `pip3 install pywellen`; `bash report/build.sh` runs it when the Rocket Verilog is there.
 
 `make apr` fails unless Innovus's routing (DRC), geometry and connectivity checks come out clean. Connectivity means every signal net connected, and VDD and VSS each one piece of rings, stripes and rails with no dangling wire (the check of Ben's supervisor flow). The die is exactly square; `make apr BLOCK_ASPECT=2` makes it twice as wide as tall.
 
@@ -366,6 +368,8 @@ hw/dot8_block.v          the coprocessor with only the pins it uses, for synthes
 hw/synth/                Design Compiler scripts
 hw/apr/                  Innovus scripts and the APR driver
 hw/apr/render_gds.py     renders the finished GDS for the slides and counts its transistors
+tools/waves.py           records one dot product on both simulated cores and draws the waveform slide
+sw/wave.c                that dot product (make -C sw wave)
 hw/pdk/                  one settings file per process kit (tsmc16.tcl, template.tcl)
 hw/load_modules.bash     loads Design Compiler, Innovus and Calibre on the University of Michigan servers
                          (setup.sh and make layout source it there)

@@ -130,9 +130,10 @@ TOOLS="${ROCKET_DOT8_TOOLS:-$HOME/.rocket-dot8-tools}"
 MICROMAMBA_URL=https://conda.anaconda.org/conda-forge/linux-64/micromamba-2.10.0-0.tar.bz2
 MICROMAMBA_SHA256=9a97976244929bbae28fb1fae504e74a3e7e6d1932870e3a03321f01b7fbd07b
 # git too: rocket/generate.sh needs a newer git than some servers have
-# (the UMich servers' git has no "git -C").
+# (the UMich servers' git has no "git -C"). zlib and lz4-c: Verilator's
+# waveform writer needs them (rocket/Makefile TRACE=1, tools/waves.py).
 HOME_PACKAGES="verilator=5.054 iverilog=13_0 openjdk=17 dtc=1.7.2 yosys=0.69 make=4.4.1
-               gcc=16.2.0 gxx=16.2.0 gcc_linux-riscv64=16.2.0 git=2.56.0"
+               gcc=16.2.0 gxx=16.2.0 gcc_linux-riscv64=16.2.0 git=2.56.0 zlib=1.3.2 lz4-c=1.11.1"
 
 install_home_tools() {
     local env="$TOOLS/env" mamba="$TOOLS/mamba/bin/micromamba" free_kb tmp
