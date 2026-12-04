@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""train.py - trains the digit network from the proposal and writes the
+"""train.py - trains the digit network and writes the
 integer weights the benchmark runs (sw/mnist_net.h).
 
 The network: 784 inputs (one per pixel of a 28x28 image) -> 128 hidden

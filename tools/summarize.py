@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""summarize.py - turn benchmark runs into the results tables for the report.
+"""summarize.py - turn benchmark runs into the results tables.
 
     python3 tools/summarize.py <results folder> <run> [<run> ...]
 
@@ -11,7 +11,7 @@ Each <run> is  name|label|log file . The names tools/run_all.sh uses:
 
 For every run this reads the CSV block that sw/bench.c prints at the end of
 its output and writes <results folder>/<name>.csv. Then it writes
-<results folder>/summary.md (the tables for the report) and prints the
+<results folder>/summary.md (the results tables) and prints the
 before/after tables on the screen. summary.md also splits every speedup into
 its two parts: how many times fewer instructions the coprocessor version
 runs, and how many times fewer cycles each of those instructions takes.

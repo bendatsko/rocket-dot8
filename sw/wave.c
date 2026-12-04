@@ -1,5 +1,5 @@
-// wave.c - a dot product of 64 numbers, for the waveform picture on the
-// slides (tools/waves.py records it on the simulated Rocket cores). Each
+// wave.c - a dot product of 64 numbers, for the waveform picture in the
+// README (tools/waves.py records it on the simulated Rocket cores). Each
 // version runs twice; the picture shows the second run, with the code and the
 // data already in the caches, as in the benchmark's long loops.
 // DESIGN=baseline runs only the plain version, on the stock core; otherwise

@@ -1,4 +1,4 @@
-# Runs everything on GitHub's machines, the same way a teammate would:
+# Runs everything on GitHub's machines, the same way a person would:
 # install.sh, then make. results/summary.md appears on the run's summary page,
 # and the whole results folder can be downloaded from the run.
 #

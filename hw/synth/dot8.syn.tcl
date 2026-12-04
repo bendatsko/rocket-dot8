@@ -1,19 +1,17 @@
 # ============================================================================
 # hw/synth/dot8.syn.tcl - Design Compiler synthesis of the coprocessor block
 #
-# Adapted from Ben's Cerberus supervisor flow (synth/block.syn.tcl): the same
-# steps and settings, with the supervisor-only parts (feedthrough checks,
-# analog false paths, its two clocks) taken out. The process kit comes from
-# hw/pdk/<PDK>.tcl (default tsmc16), loaded by pdk.syn.tcl.
+# The process kit comes from hw/pdk/<PDK>.tcl, loaded by pdk.syn.tcl. No kit
+# ships with this repository: copy hw/pdk/template.tcl and fill it in.
 #
-# Run it with "make synth" (top folder or hw/), which sets:
+# Run it with "make synth-dc PDK=<name>" (top folder or hw/), which sets:
 #   BLOCK_TOP   module to synthesize (dot8_block)
 #   BLOCK_SRCS  Verilog files, relative to hw/ (Dot8RoCC.v dot8_block.v)
 #   BUILD_PDK   which kit: hw/pdk/<BUILD_PDK>.tcl
 #
 # Outputs, in hw/synth/results_<pdk>/:
-#   <top>.syn.v     gate-level netlist   (read by hw/apr/dot8.apr.tcl)
-#   <top>.syn.sdc   timing constraints   (read by hw/apr/dot8.apr.tcl)
+#   <top>.syn.v     gate-level netlist
+#   <top>.syn.sdc   timing constraints
 #   <top>.syn.sdf   gate delays, for gate-level simulation
 #   <top>.syn.rpt   area, power, cells, violations, worst timing paths
 # ============================================================================
@@ -91,7 +89,7 @@ set_dont_touch_network [all_clocks]
 
 # Rocket puts a small queue (registers) on both sides of the coprocessor
 # port, so the paths outside the block are short. Still give 40% of the
-# period to the core's side of each path (the supervisor flow's rule).
+# period to the core's side of each path.
 set io_delay [expr {$CLK_PERIOD * 0.4}]
 set_input_delay  -max $io_delay -clock $clk_port [remove_from_collection [all_inputs] [get_ports $clk_port]]
 set_output_delay -max $io_delay -clock $clk_port [all_outputs]

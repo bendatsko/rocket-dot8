@@ -1,65 +1,68 @@
-# hw/pdk: process kits for synthesis and layout
+# hw/pdk: cell libraries and process kits
 
-`make synth` and `make apr` (or `make layout`, both) turn the coprocessor
-into gates and then into a chip layout. They need three things:
+No library or kit ships with this repository. There are three ways to
+work, in order of how much they tell you.
 
-1. **The tools, with licenses:** Synopsys Design Compiler (`dc_shell`) for
-   synthesis and Cadence Innovus (`innovus`) for place and route. On a
-   computer without them, `make synth` and `make apr` say so and stop; the
-   rest of the project (tests, benchmarks, results) does not need them.
-2. **A process kit (PDK):** standard-cell libraries, LEF files and the rest,
-   described by one file in this folder.
-3. **The APR driver** in `hw/apr/generic_flow` (see the README there).
-
-## Where it is set up to run
-
-The University of Michigan EECS servers, with TSMC 16 nm (`tsmc16.tcl`, the
-default). There, from the repo's top folder:
+## 1. No library: behavior only
 
 ```sh
-make layout
+make                # every test and benchmark: cycle counts on the simulated Rocket
+make -C hw gates    # the coprocessor block in generic gates (Yosys)
 ```
 
-It loads the tools itself with `hw/load_modules.bash` when they are not on
-the PATH yet; on those servers they already find the university's license
-servers.
+This is where the speedups come from, and it needs nothing but the open
+tools `install.sh` installs. It says nothing about area, clock period or
+power. Do not draw physical conclusions from it.
 
-## Somewhere else
+## 2. An open cell library: Yosys
 
-**Licenses.** If your tools do not already find their license servers, give
-them on the make line (port@host, or a license file):
+`make synth` maps the block to the cells of any Liberty (`.lib`) file and
+reports the cell count and area in that library:
 
 ```sh
-make layout SNPSLMD_LICENSE_FILE=port@host CDS_LIC_FILE=port@host
+make synth LIB=/path/to/sky130_fd_sc_hd__tt_025C_1v80.lib
 ```
 
-`LM_LICENSE_FILE` works too. Without a license, the tools stop at start-up;
-`make` then says that it was a license problem.
+Output: `hw/synth/results_<library name>/dot8_block.syn.v` (netlist) and
+`dot8_block.area.rpt`.
 
-**The same TSMC 16 nm kit, installed elsewhere:**
+Two open libraries this was run with (Yosys 0.33):
 
-```sh
-make layout PDK_ROOT=/path/to/CRN16FFCLL/2025.02
-```
+| Library | Where to get it | Cells | Area |
+|---|---|---|---|
+| SkyWater 130 nm, `sky130_fd_sc_hd`, typical | [open_pdks](https://github.com/RTimothyEdwards/open_pdks) (installed by [ciel](https://github.com/fossi-foundation/ciel)), or `flow/platforms/sky130hd/lib/` in [OpenROAD-flow-scripts](https://github.com/The-OpenROAD-Project/OpenROAD-flow-scripts) | 3,263 | 26,728 µm² |
+| FreePDK45, Nangate Open Cell Library, typical | `flow/platforms/nangate45/lib/` in OpenROAD-flow-scripts | 4,188 | 5,106 µm² |
 
-**Another kit** (an open-source one, another foundry's):
+This step gives area only. It sets no clock constraint and reports no
+timing; for that, take the netlist through OpenSTA or OpenROAD with the
+same library.
+
+## 3. A kit under NDA: Design Compiler
+
+If you have Synopsys Design Compiler and a foundry kit, describe the kit in
+one file and synthesize with area, power and timing reports:
 
 ```sh
 cp hw/pdk/template.tcl hw/pdk/mykit.tcl
-#   fill in mykit.tcl: library paths, cell names, layers
-make layout PDK=mykit PDK_ROOT=/path/to/kit
+#   fill in mykit.tcl: library folders, .db names, clock and design rules
+make synth-dc PDK=mykit PDK_ROOT=/path/to/kit
 ```
 
-`template.tcl` explains every setting; `tsmc16.tcl` is a filled-in example.
-Outputs go to `hw/synth/results_<PDK>/` and `hw/apr/results_<PDK>/`, so
-results from different kits never mix.
+Output: `hw/synth/results_mykit/dot8_block.syn.{v,sdc,sdf,rpt}`.
 
-## What the files are read by
+If the tool needs a license server it does not already know:
+`make synth-dc PDK=mykit SNPSLMD_LICENSE_FILE=port@host`. If your computer
+needs its own setup before `dc_shell` runs (`module load` lines, for
+example), put it in `hw/pdk/site.bash`; `make synth-dc` sources it.
 
-| File | Reads it |
-|---|---|
-| `<PDK>.tcl` | `hw/synth/pdk.syn.tcl` (for Design Compiler) and `hw/apr/dot8.apr.tcl` (for Innovus) |
+Keep kit data out of git. This repository's `.gitignore` already leaves out
+every file in `hw/pdk/` except this README and `template.tcl`, and all
+synthesis output (`hw/synth/results_*`), because a netlist or report made
+with a foundry kit holds that kit's cell names and library data.
 
-Synthesis and layout output is committed to git, so the team can open the
-GDS in KLayout. It holds the foundry kit's library data, which is usually
-under a non-disclosure agreement, so keep the repository private.
+## The 16 nm numbers in the README
+
+The area and timing of the 16 nm FinFET implementation come from Design
+Compiler and Cadence Innovus with a foundry kit. The kit, the netlists, the
+layout and the place-and-route scripts are not in this repository and
+cannot be.

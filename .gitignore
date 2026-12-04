@@ -3,35 +3,38 @@ build/
 *.so
 __pycache__/
 
-# Made on each computer by setup.sh and make, never committed
+# Made on each computer by make, never committed
 rocket/.work/
 rocket/generated/*
 !rocket/generated/README.md
 
 # What make writes into results/: summary.md and the CSVs are committed, so
-# everyone sees the latest numbers; the full logs stay out.
+# the latest numbers are in the repository; the full logs stay out.
 results/logs/
 
-# Synthesis and layout output (make layout) is committed: the GDS, netlists,
-# SDF/SDC, reports and the layout picture. Kept out: the tools' scratch
-# folders, the logs, and Innovus's saved databases (hundreds of MB).
+# Process kits and synthesis output never go into git. A kit file holds a
+# foundry kit's library names and paths, and a netlist or report made with
+# one holds its cell data; both are usually under a non-disclosure
+# agreement. Only the template and the README in hw/pdk/ are tracked.
+hw/pdk/*
+!hw/pdk/README.md
+!hw/pdk/template.tcl
 hw/synth/work_*/
-hw/apr/work_*/
-hw/synth/results_*/*.log
-hw/apr/results_*/*.log
-hw/apr/results_*/*/dbsave/
-hw/apr/results_*/*/*_placed_res/
-hw/apr/generic_flow/mmmc_view*
+hw/synth/results_*/
+
+# Layout and library data, wherever it turns up
+*.gds
+*.gds2
+*.oas
+*.lef
+*.def
+*.lib
+*.db
+*.sdf
+*.spef
 
 # Downloaded by tools/mnist/train.py
 tools/mnist/download/
-
-# LaTeX build files (report/build.sh keeps only report.pdf)
-report/*.aux
-report/*.log
-report/*.out
-report/*.fls
-report/*.fdb_latexmk
 
 # Waveforms
 *.fst
@@ -43,6 +46,3 @@ report/*.fdb_latexmk
 Thumbs.db
 desktop.ini
 .DS_Store
-
-# The Claude desktop app's output folder
-Claude outputs/

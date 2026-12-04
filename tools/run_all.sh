@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # run_all.sh - what "make" runs: every test, every benchmark, then the results.
-# The chip layout is separate: make layout (see the top Makefile).
+# Synthesis is separate: make synth (see the top Makefile).
 #
 #   bash tools/run_all.sh             everything             (make, make all)
 #   bash tools/run_all.sh --tests     only the tests         (make check)
@@ -11,7 +11,7 @@
 # each kernel's result as it finishes, a "still working" line every 30
 # seconds, and how long the step took. Each step's full output goes to
 # results/logs/<step>.log, and a failed step prints the end of its log.
-# Results go to results/: summary.md (the tables for the report) and one
+# Results go to results/: summary.md (the results tables) and one
 # .csv per benchmark run.
 #
 # Settings (environment variables; "make" passes its variables of the same
@@ -40,7 +40,7 @@ mkdir -p "$LOGS"
 
 failed=0
 runs=()        # benchmark runs for summarize.py: name|label|log
-skipped=()     # lines for the final report
+skipped=()     # lines for the summary at the end
 notes=()
 
 # step <label> <log> <text that must appear in the log, or ""> <command...>
@@ -232,7 +232,7 @@ fi
 echo
 echo "======================================================================"
 if [ "${#runs[@]}" -gt 0 ]; then
-    echo "Results for the report:  results/summary.md"
+    echo "Results:                 results/summary.md"
     for r in "${runs[@]}"; do
         echo "  CSV:                   results/${r%%|*}.csv"
     done

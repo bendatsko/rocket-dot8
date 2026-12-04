@@ -1,8 +1,7 @@
 # rocket-dot8: run everything from here. Each folder also has its own Makefile.
 #
-#   make                 everything except the chip layout: all tests, all
-#                        benchmarks, and the results tables (same as make all).
-#                        Writes results/summary.md.
+#   make                 all tests, all benchmarks, and the results tables
+#                        (same as make all). Writes results/summary.md.
 #   make check           only the tests, about a minute
 #   make results         only the benchmarks and the results tables
 #   make rocket-verilog  make rocket/generated, the Rocket Verilog of both
@@ -10,32 +9,26 @@
 #                        is made from ("make" does this too)
 #   make clean           delete the builds and the benchmark results
 #                        (results/summary.md, the CSVs, results/logs/). Keeps
-#                        rocket/generated (minutes to remake) and the chip
-#                        layout output (remade only by make layout).
+#                        rocket/generated (minutes to remake) and the
+#                        synthesis output (remade only by make synth).
 #   make nuke            delete everything that is not source: all of the above,
 #                        the Rocket Verilog and rocket-chip's downloads, the
-#                        chip layout output, and leftovers such as LaTeX and
-#                        Python temporary files. Afterwards "make" remakes
-#                        everything but the layout (the first run takes about
-#                        15 minutes longer, to remake the Rocket Verilog).
+#                        synthesis output, and Python temporary files.
+#                        Afterwards "make" remakes everything but the
+#                        synthesis (the first run takes about 15 minutes
+#                        longer, to remake the Rocket Verilog).
 #   make help            print this list
 #
-# Chip layout of the coprocessor, not part of "make". Needs Synopsys Design
-# Compiler and Cadence Innovus, with licenses, and a process kit. Set up for
-# the University of Michigan servers with TSMC 16 nm, where it loads the tool
-# modules itself (hw/load_modules.bash); on a computer without the tools it
-# says so and stops. Other kits plug in through hw/pdk/ (see hw/pdk/README.md).
-# Output goes to hw/synth/results_<PDK> and hw/apr/results_<PDK>, and is
-# committed to git (the GDS opens in KLayout), except logs and Innovus's
-# saved databases.
-#   make synth           synthesis (Design Compiler): area, power, timing
-#   make apr             place and route (Innovus): GDS and a layout picture
-#   make layout          both
-#   make layout-clean    delete the synthesis and layout output
-#   Settings: PDK=<name> (hw/pdk/<name>.tcl, default tsmc16), PDK_ROOT=<path
-#   to the kit>, and the license servers if the tools do not already know
-#   them: SNPSLMD_LICENSE_FILE=port@host (Synopsys), CDS_LIC_FILE=port@host
-#   (Cadence). Example: make layout PDK_ROOT=/opt/kits/CRN16FFCLL/2025.02
+# Synthesis of the coprocessor block, not part of "make" (see hw/pdk/README.md).
+# No cell library or process kit ships with this repository.
+#   make synth LIB=/path/to/cells.lib
+#                        map the block to any standard-cell library (a Liberty
+#                        file) with Yosys: area and cell counts
+#   make synth-dc PDK=<name>
+#                        synthesize with Synopsys Design Compiler and a kit
+#                        you describe in hw/pdk/<name>.tcl: area, power, timing
+#   make synth-clean     delete the synthesis output
+#   With no library at all: make -C hw gates (generic gates)
 #
 # Settings, for example: make LATENCIES="0 20 80"
 #   LATENCIES    extra memory delay, in cycles, for each Rocket run (default 0 40)
@@ -49,10 +42,9 @@
 # Everything else that sets the timing is fixed by the design, not by a
 # setting: see "What sets the timing" in README.md.
 #
-# On a computer where install.sh could not install packages (no sudo, as on the
-# University of Michigan servers), it puts the tools in ~/.rocket-dot8-tools
-# instead (another folder: set ROCKET_DOT8_TOOLS), and these targets find
-# them there.
+# On a computer where install.sh could not install packages (no sudo, as on a
+# shared server), it puts the tools in ~/.rocket-dot8-tools instead (another
+# folder: set ROCKET_DOT8_TOOLS), and these targets find them there.
 #
 # The work is done by tools/run_all.sh.
 
@@ -66,7 +58,7 @@ export LATENCIES MAX_CYCLES SPIKE
 ROCKET_DOT8_TOOLS ?= $(HOME)/.rocket-dot8-tools
 TOOLS_PATH := $(if $(wildcard $(ROCKET_DOT8_TOOLS)/env/bin/verilator),$(ROCKET_DOT8_TOOLS)/env/bin:)
 
-.PHONY: all check results rocket-verilog synth apr layout layout-clean clean nuke rocket-verilog-clean help list
+.PHONY: all check results rocket-verilog synth synth-dc synth-clean clean nuke rocket-verilog-clean help list
 
 all:
 	@PATH="$(TOOLS_PATH)$$PATH" bash tools/run_all.sh
@@ -96,7 +88,11 @@ rocket-verilog:
 	    echo "rocket/generated is up to date."; \
 	fi
 
-synth apr layout layout-clean:
+# LIB may be given relative to this folder.
+synth:
+	@PATH="$(TOOLS_PATH)$$PATH" $(MAKE) --no-print-directory -C hw synth LIB="$(if $(LIB),$(abspath $(LIB)))"
+
+synth-dc synth-clean:
 	@$(MAKE) --no-print-directory -C hw $@
 
 clean:
@@ -114,9 +110,8 @@ rocket-verilog-clean: clean
 # Everything that is not source. The tools install.sh installed outside this
 # folder (~/spike-dot8, ~/.rocket-dot8-tools, system packages) stay: that
 # is ./uninstall.sh.
-nuke: rocket-verilog-clean layout-clean
+nuke: rocket-verilog-clean synth-clean
 	rm -rf tools/mnist/download
-	rm -f report/*.aux report/*.log report/*.out report/*.fls report/*.fdb_latexmk
 	find . -name __pycache__ -type d -prune -exec rm -rf {} +
 	find . \( -name .DS_Store -o -name '*:Zone.Identifier' -o -name Thumbs.db \) -type f -delete
 

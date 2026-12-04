@@ -1,12 +1,10 @@
 # Line endings. git stores text files with Linux line endings, and checks the
 # scripts and sources out that way even on Windows, so they run inside WSL.
-# Only setup.bat uses Windows endings.
+# Only install.bat uses Windows endings.
 #
-# There is no "eol" on "*" on purpose: git older than 2.10 (git 1.8 on the
-# University of Michigan servers) reads "* text=auto eol=lf" as "every file is
-# text", and on commit it turned each CR LF byte pair in binary files into a
-# lone LF. That is what broke the first committed layout: the GDS (KLayout
-# could not read it) and 13 of the gzipped Innovus reports.
+# There is no "eol" on "*" on purpose: git older than 2.10 reads
+# "* text=auto eol=lf" as "every file is text", and on commit it turns each
+# CR LF byte pair in a binary file into a lone LF, which corrupts the file.
 * text=auto
 
 *.sh     text eol=lf
@@ -25,7 +23,6 @@ Makefile text eol=lf
 *.v      text eol=lf
 *.sv     text eol=lf
 *.sdc    text eol=lf
-*.tex    text eol=lf
 *.md     text eol=lf
 *.csv    text eol=lf
 *.yml    text eol=lf
@@ -39,8 +36,6 @@ Makefile text eol=lf
 *.tgz    binary
 *.zip    binary
 *.pdf    binary
-*.docx   binary
-*.pptx   binary
 *.png    binary
 *.gif    binary
 *.jpg    binary

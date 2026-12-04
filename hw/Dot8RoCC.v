@@ -53,7 +53,9 @@ module dot8_unit (
     assign sum = {{13{s07[18]}}, s07};
 endmodule
 
-// Port list copied from rocket-chip RoccBlackBox.v (commit ece7b9ad, the one Chipyard 1.15.0 uses).
+// Parameter and port list copied from rocket-chip's RoccBlackBox.v (commit
+// ece7b9ad, the one Chipyard 1.15.0 uses), which is licensed under the
+// Apache License 2.0 (LICENSE.SiFive in rocket-chip). The body is new.
 module Dot8RoCC
   #( parameter xLen = 64,
      PRV_SZ = 2,

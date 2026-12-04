@@ -1,0 +1,17 @@
+rocket-dot8
+Copyright 2026 Benjamin Datsko, Angela Li, Jordan Jones, Tzu-Hsuan Lee and
+Wei-Tung Lai
+
+Licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository includes material from other projects:
+
+- hw/Dot8RoCC.v: the parameter and port list of module Dot8RoCC is copied
+  from src/main/resources/vsrc/RoccBlackBox.v in rocket-chip
+  (https://github.com/chipsalliance/rocket-chip, commit ece7b9ad), which is
+  licensed under the Apache License, Version 2.0 (LICENSE.SiFive there).
+  The module body is new.
+
+Not included, and downloaded by the scripts under their own licenses:
+rocket-chip (rocket/generate.sh), Spike (tools/spike-dot8/build-spike.sh)
+and the MNIST digits of the npm package "mnist" (tools/mnist/train.py).

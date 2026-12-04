@@ -44,7 +44,7 @@ void conv3x3_dot8(const int8_t *in, const int8_t *w, int32_t *out, int H, int W,
 void fir_base(const int8_t *x, const int8_t *h, int32_t *y, int n_out, int taps);
 void fir_dot8(const int8_t *x, const int8_t *h, int32_t *y, int n_out, int taps);
 
-// Neural network from the proposal: 784 inputs -> 128 hidden (ReLU) -> 10 outputs.
+// The digit network: 784 inputs -> 128 hidden (ReLU) -> 10 outputs.
 // sw/mnist_net.h has trained weights for it (made by tools/mnist/train.py).
 #define MLP_IN     784
 #define MLP_HIDDEN 128

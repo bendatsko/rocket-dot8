@@ -353,7 +353,7 @@ static void test_fir(int n_out, int taps)
              fir_dot8(buf_a, buf_b, out, n_out, taps));
 }
 
-// The digit network from the proposal, with the trained weights from
+// The digit network, with the trained weights from
 // mnist_net.h, on the first held-out test digit there. Three tests: layer 1
 // alone, layer 2 alone, and the whole network on one image.
 //

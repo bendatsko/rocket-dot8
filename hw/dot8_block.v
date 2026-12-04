@@ -1,7 +1,8 @@
 // dot8_block.v
 //
 // The coprocessor as a stand-alone block, for synthesis and layout only
-// ("make synth" and "make apr"). Rocket never uses this file.
+// ("make gates", "make synth" and "make synth-dc"). Rocket never uses this
+// file.
 //
 // It is Dot8RoCC, unchanged, with only the pins the coprocessor actually
 // uses. Rocket's coprocessor port has 1,278 wires, most of them for memory

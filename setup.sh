@@ -4,15 +4,13 @@
 # that is install.sh (once per computer) and make (whenever sources change).
 #
 #   source setup.sh     this terminal can then run the tools by hand:
-#                       verilator, iverilog, spike, yosys, the RISC-V GCC,
-#                       and on the University of Michigan servers dc_shell,
-#                       innovus and calibre (hw/load_modules.bash)
+#                       verilator, iverilog, spike, yosys, the RISC-V GCC
 #   ./setup.sh          only the check: prints every tool's version, and
 #                       says what is missing
 #
 # "make" does not need this: it finds the tools by itself. Two terminals can
 # each source this and run make at the same time, for example "make all" in
-# one and "make layout" in the other: they write to different folders.
+# one and "make synth" in the other: they write to different folders.
 # Two "make all" at once do not work: they build the same files.
 #
 # What it puts on the PATH, when present:
@@ -20,7 +18,6 @@
 #                                  on servers without sudo (ROCKET_DOT8_TOOLS)
 #   ~/.local/bin                   Verilator 5 built from source by install.sh
 #   ~/spike-dot8/bin               Spike with the coprocessor
-#   the chip-layout tool modules   on servers with a module system
 
 # When sourced, $0 is the shell, so take the folder from BASH_SOURCE.
 _rd8_here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -46,22 +43,6 @@ if [ "$(uname -s)" = Darwin ]; then
     if _rd8_have brew && [ -d "$(brew --prefix openjdk@17 2>/dev/null)/bin" ]; then
         _rd8_path_add "$(brew --prefix openjdk@17)/bin"
     fi
-fi
-
-# Servers with a module system (University of Michigan): the chip-layout tools
-_rd8_modules=0
-if type module >/dev/null 2>&1 || [ -n "${MODULESHOME:-}" ] \
-   || [ -f /usr/share/Modules/init/bash ] || [ -f /etc/profile.d/modules.sh ] \
-   || [ -f /usr/share/lmod/lmod/init/bash ]; then
-    _rd8_modules=1
-    # the module system's own scripts are not written for "set -eu"
-    _rd8_opts="$-"
-    set +eu
-    # shellcheck disable=SC1091
-    source "$_rd8_here/hw/load_modules.bash" >/dev/null 2>&1
-    case "$_rd8_opts" in *e*) set -e ;; esac
-    case "$_rd8_opts" in *u*) set -u ;; esac
-    unset _rd8_opts
 fi
 
 # --- The check -----------------------------------------------------------------
@@ -103,20 +84,6 @@ _rd8_show "Spike" sh -c 'command -v spike'
 if [ "$(verilator --version 2>/dev/null | awk '{print $2}' | cut -d. -f1)" -lt 5 ] 2>/dev/null; then
     printf '    %-16s is older than version 5\n' "Verilator"; _rd8_missing=1
 fi
-# The chip-layout tools are not required: only make layout needs them, and
-# make synth / make apr load their modules by themselves. Shown, never failed on.
-if [ "$_rd8_modules" = 1 ]; then
-    echo "chip-layout tools (only make layout needs them; it loads them itself):"
-    for _rd8_t in dc_shell innovus calibre; do
-        if _rd8_have "$_rd8_t"; then
-            printf '    %-16s %s\n' "$_rd8_t" "$(command -v "$_rd8_t")"
-        else
-            printf '    %-16s not on the PATH now (make layout loads it; if that fails, run eecstokens and aklog)\n' "$_rd8_t"
-        fi
-    done
-    unset _rd8_t
-fi
-
 _rd8_rc=0
 if [ "$_rd8_missing" = 1 ]; then
     echo "Something is missing (see above). Run ./install.sh"
@@ -128,7 +95,7 @@ else
 fi
 
 unset -f _rd8_have _rd8_path_add _rd8_show
-unset _rd8_here _rd8_tools _rd8_b _rd8_modules _rd8_missing _rd8_riscv _rd8_p
+unset _rd8_here _rd8_tools _rd8_b _rd8_missing _rd8_riscv _rd8_p
 if [ "$_rd8_sourced" = 1 ]; then
     eval "unset _rd8_rc _rd8_sourced; return $_rd8_rc"
 fi

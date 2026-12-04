@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Records one dot product on both simulated Rocket cores and draws their
-waveforms, before and after, for the slides.
+waveforms, before and after: the picture in the README.
 
     python3 tools/waves.py
 
@@ -13,12 +13,11 @@ benchmark (rocket/), built with waveform recording (TRACE=1).
 From each waveform it reads, cycle by cycle: the clock, every instruction the
 core retires (its write-back stage), the multiplier's busy state, and on the
 dot8 core every command dot8 takes. It writes:
-  report/generated/slide_waves.png   the two timing diagrams, one above the
-                                     other, on the same cycle axis
-  report/generated/waves.json        the cycle counts the slide quotes: the
-                                     plain loop's first 8 MACs, and all 64
-                                     MACs with dot8 (both from the cycle the
-                                     function starts)
+  docs/waves.png    the two timing diagrams, one above the other, on the
+                    same cycle axis
+  docs/waves.json   the cycle counts the picture quotes: the plain loop's
+                    first 8 MACs, and all 64 MACs with dot8 (both from the
+                    cycle the function starts)
 
 Needs the generated Rocket Verilog (make), Verilator with waveform support
 (./install.sh), a RISC-V GCC, and the Python packages pywellen and matplotlib
@@ -40,7 +39,7 @@ except ImportError as e:
     sys.exit(f"waves.py: the Python package {e.name} is missing (pip3 install pywellen matplotlib)")
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GEN = os.path.join(ROOT, "report", "generated")
+GEN = os.path.join(ROOT, "docs")
 TILE = "TOP.tb_rocket.dut.dut.tile_prci_domain.element_reset_domain_rockettile."
 PERIOD = 10                                  # simulation time units per clock cycle (harness/sim_main.cpp)
 
@@ -237,11 +236,11 @@ def main():
     lo, size = sym["dot_dot8"]
     a_end = leaves(after, a0, lo, lo + size)
     os.makedirs(GEN, exist_ok=True)
-    plain8, dot_all, n = draw(before, b0, after, a0, a_end, 64, os.path.join(GEN, "slide_waves.png"))
+    plain8, dot_all, n = draw(before, b0, after, a0, a_end, 64, os.path.join(GEN, "waves.png"))
     out = dict(n=64, plain_8_macs_cycles=plain8, dot8_64_macs_cycles=dot_all, dot8_call_cycles=a_end,
                window_cycles=n)
     json.dump(out, open(os.path.join(GEN, "waves.json"), "w"), indent=1)
-    print("Wrote report/generated/slide_waves.png and waves.json:", out)
+    print("Wrote docs/waves.png and docs/waves.json:", out)
 
 
 if __name__ == "__main__":

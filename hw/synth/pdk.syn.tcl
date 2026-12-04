@@ -1,7 +1,7 @@
 # pdk.syn.tcl - load the process kit for Design Compiler.
 #
-# Reads hw/pdk/<PDK>.tcl, the kit picked with PDK= on the make line
-# (default tsmc16), and sets Design Compiler's libraries from it.
+# Reads hw/pdk/<PDK>.tcl, the kit picked with PDK= on the make line, and
+# sets Design Compiler's libraries from it.
 # dot8.syn.tcl sources this after it has set search_path.
 
 if {![info exists search_path]} {
