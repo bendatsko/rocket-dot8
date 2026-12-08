@@ -8,6 +8,8 @@ dot8 attaches through Rocket's standard coprocessor port (RoCC). The core is not
 
 The coprocessor is deliberately simple: eight multipliers, an adder tree and a 32-bit register, 70 flip-flops in all. Everything else here is the stock Rocket core from [rocket-chip](https://github.com/chipsalliance/rocket-chip), plus the measurement that shows what the addition is worth and where it stops helping.
 
+The [final report](report/report.pdf) covers the coprocessor, LLVM pass, and benchmark results. To rebuild it, run `cd report && latexmk -pdf report.tex`.
+
 ## Results
 
 Cycles on the simulated Rocket core (rocket-chip `DefaultConfig`, Verilator), benchmark compiled with GCC 16.2 at `-O2`. "Before" is plain C on the stock core; "after" is the dot8 version on the core with dot8. The last column repeats the run with 40 extra cycles on every memory request.

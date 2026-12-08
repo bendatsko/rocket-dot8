@@ -1,0 +1,136 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{booktabs}
+\usepackage{cite}
+\usepackage{flushend}
+\usepackage{graphicx}
+\usepackage[hidelinks,pdfusetitle]{hyperref}
+\usepackage{needspace}
+\pdfstringdefDisableCommands{%
+  \def\IEEEauthorblockN#1{#1}%
+  \def\IEEEauthorblockA#1{}%
+}
+
+\newcommand{\speed}[1]{\ensuremath{#1\times}}
+\input{figures/hardware-table.tex}
+
+\begin{document}
+\raggedbottom
+\title{Rocket-dot8 for INT8 Inference on RISC-V}
+\author{%
+  \IEEEauthorblockN{Benjamin~Datsko, Jordan~Jones, Tzu-Hsuan~Lee, Wei-Tung~Lai, and~Angela~Li}
+  \IEEEauthorblockA{\textit{University of Michigan}\\Ann Arbor, MI, USA}%
+}
+\IEEEspecialpapernotice{EECS 573 Microarchitecture Project, Fall 2026}
+\maketitle
+
+\begin{abstract}
+We built Rocket-dot8 to speed up dot products in small neural networks. It connects to the RISC-V Rocket core and uses two registers to multiply eight pairs of signed bytes and add the products to a running sum. We also wrote an LLVM pass that generates the custom instructions from C loops. On simulated Rocket, handwritten DOT8 cut a 4,096-element dot product from 49,537 to 3,911 cycles and sped up inference on one MNIST image by a factor of 8.4. The speedup for the image fell to 4.65 when we added 80 cycles of memory latency. In a separate test on the same DOT8-equipped core, the LLVM pass sped up that image by a factor of 13.5 compared with scalar LLVM code. All outputs matched their scalar references. The coprocessor used 940 square micrometers of standard-cell area after synthesis in TSMC 16 nm. The routed block still had setup timing and design-rule violations.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Coprocessor, dot product, INT8 inference, LLVM, RISC-V, Rocket.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Quantization lets a neural network store weights as bytes and use integer arithmetic~\cite{jacob}. On scalar Rocket, the inner loop of a dot product still loads two bytes and does a multiply, an add, and loop bookkeeping for every pair. Our MNIST classifier does 101,632 multiply-accumulates (MACs) for one image. Since an RV64 register can hold eight bytes, we can load eight pairs at once and use one instruction to multiply and accumulate them.
+
+We attached the coprocessor to Rocket's standard Rocket Custom Coprocessor (RoCC) port~\cite{rocket}. Rocket handles loads, address updates, and branches, and sends the operands from its registers. We measured the speedup from using the new instructions by hand, then tested how much speed the LLVM pass could get from the original C loops.
+
+\section{Design}
+\subsection{Coprocessor}
+Fig.~\ref{fig:datapath} shows the datapath. Two 64-bit operands hold eight signed bytes each. Eight multipliers feed a three-level adder tree, and the result is added to a 32-bit accumulator that wraps on overflow. All three instructions use the RISC-V custom-0 opcode. \textsc{Clear} resets the accumulator, \textsc{Mac} adds eight products, and \textsc{Read} returns the sum as a sign-extended 64-bit value. Software starts each dot product with \textsc{Clear} and reads the result when it finishes. Only one dot product can use the accumulator at a time.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.83\textwidth,
+    alt={Two Rocket registers feed eight signed multipliers. A three-level adder tree sums the products and feeds a 32-bit accumulator.}]{figures/dot8-architecture.png}
+  \caption{Rocket sends two packed registers to the DOT8 unit over RoCC. Eight multipliers and an adder tree produce the value added to the accumulator. A \textsc{Read} returns the sum to Rocket.}
+  \label{fig:datapath}
+\end{figure*}
+
+The handwritten kernels call these instructions through inline assembly. An aligned 784-element dot product needs one \textsc{Clear}, 98 \textsc{Mac} instructions, and one \textsc{Read}. In the GCC loop we measured, each group of eight products takes six instructions. The loop loads two registers, issues \textsc{Mac}, advances two pointers, and branches. The scalar loop takes 56 instructions for the same eight products. The FIR kernel has an additional cost. It uses shifted, zero-padded copies of the taps to keep loads aligned, which adds one packed group per output.
+
+\subsection{Compiler pass}
+The opt-in LLVM pass looks for loops that multiply signed bytes from two contiguous arrays and add the products to one 32-bit sum. The compiler driver inlines small functions so the pass can see these loops inside the kernels. For aligned arrays, the pass emits straight-line code for short dot products. For longer ones, it unrolls the loop to issue four \textsc{Mac} instructions per branch. In the supported \(3\times3\) convolution, the pass can also reuse the accumulator across filter positions when the arrays are aligned.
+
+When both pointers have the same offset from an eight-byte boundary, the generated code handles the first few pairs in scalar code until both pointers are aligned. It uses DOT8 for whole groups of eight and scalar code for any pairs left at the end. If the offsets differ or there are too few elements, the loop stays scalar. The pass also leaves loops with volatile loads or non-unit strides alone.
+
+\section{Evaluation}
+\subsection{Hardware comparison}
+We simulated two single-core Rocket configurations in Verilator 5.054 using rocket-chip revision \texttt{ece7b9ad}. One configuration had DOT8 and the other used stock Rocket. Both had 16 KiB instruction and data caches with 64-byte lines. The 16 MiB AXI memory model added 0, 20, 40, or 80 cycles before the first read beat and the write response. The zero setting still includes the normal memory latency.
+
+In early tests, the two cores took different numbers of cycles to run the same scalar loop. We had compiled separate programs, so code placement differed, and the cores started with different cache and branch predictor states. For the final runs we used the same GCC 16.2.0 binary, compiled at \texttt{-O2}, and gave both simulators a deterministic starting state. A runtime flag enabled the handwritten DOT8 kernels on the equipped core.
+
+We ran the scalar code first on both cores and warmed up each variant once before timing it. The scalar cycle counts matched exactly in all 14 workload configurations at all four delays. The DOT8 outputs matched the scalar outputs in all 56 comparisons, and Spike matched Rocket's retired-instruction counts. The coprocessor testbench also passed 2,028 checks in each of Icarus Verilog and Verilator.
+
+\subsection{Compiler comparison}
+We built a separate benchmark with LLVM 22.1.8 and ran the scalar, compiler-generated, and handwritten versions on the DOT8-equipped core. All three came from the same build, and each got a warm-up run. The timed regions excluded input generation, output checks, and printing. We measured ten workload configurations at each of the four delays. All 40 sets of outputs matched the scalar results, and Spike agreed with Rocket on retired instructions. A separate compiler test suite passed 11,003 assertions on each simulator. We use the LLVM scalar cycles for all speedups in this comparison.
+
+\subsection{MNIST classifier}
+We split the 10,000 images in the \texttt{mnist} package (version 1.1.0) into 8,000 training images and 2,000 test images using a fixed seed~\cite{mnist}. The fully connected network has 784 inputs, 128 hidden units, and 10 outputs. Its quantized weights are signed eight-bit values. Biases are 32-bit, and activations range from 0 to 127. The quantized model classified 1,899 of the 2,000 test images correctly (95.0\%). Rerunning training reproduced the saved weights and predictions. The latency benchmark times the first exported test image. We check its class scores and predicted digit against scalar code.
+
+\section{Results}
+
+\begin{table*}[!t]
+  \centering
+  \caption{Handwritten DOT8 on simulated Rocket. The cycle counts are for zero added memory delay. The speedup columns divide scalar GCC cycles on stock Rocket by handwritten DOT8 cycles on the equipped core at each delay.}
+  \label{tab:hardware}
+  \small
+  \setlength{\tabcolsep}{8pt}
+  \begin{tabular}{@{}llrrrrrr@{}}
+  \toprule
+   & & \multicolumn{2}{c}{Cycles at zero delay} & \multicolumn{4}{c}{Speedup at added delay (\(\times\))}\\
+  \cmidrule(lr){3-4}\cmidrule(l){5-8}
+  Kernel & Workload & Stock & DOT8 & 0 & 20 & 40 & 80\\
+  \midrule
+  \HardwareTableRows
+  \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{figure*}[!t]
+  \centering
+  \includegraphics[width=0.94\textwidth,
+    alt={The long dot product loses less speedup than MNIST as memory gets slower. For MNIST, automatic DOT8 stays ahead of handwritten DOT8 at every delay in the compiler test.}]{figures/memory-sweep.pdf}
+  \caption{Speedup as memory latency increases. Panel (a) compares handwritten GCC DOT8 with scalar GCC on stock Rocket. Panel (b) compares both LLVM DOT8 versions with scalar LLVM on the same DOT8-equipped core.}
+  \label{fig:memory}
+\end{figure*}
+
+\subsection{Handwritten DOT8}
+Handwritten DOT8 was faster in all 56 comparisons in Table~\ref{tab:hardware}. At zero added delay, speedups ranged from \speed{3.78} to \speed{12.67}. The 16-tap FIR gained the least. Each output has only a few packed groups, so the extra group for alignment and the \textsc{Clear} and \textsc{Read} take up a larger part of the work.
+
+For the 4,096-element dot product, retired instructions fell from 28,691 to 3,096, and cycles per instruction fell from 1.73 to 1.26. Most of the speedup came from the drop in instruction count. The cycle and instruction counts alone cannot tell us which pipeline stalls changed.
+
+The MNIST network does 100,352 of its 101,632 MACs in the first layer. That layer has 98 KiB of weights, more than the 16 KiB data cache can hold. At zero added delay, stock Rocket took 1,116,718 cycles per image and DOT8 took 132,868. With 80 added cycles, those counts rose to 1,254,477 and 269,951. The extra delay cost each version about 137,000 cycles. That was enough to more than double the accelerated runtime, bringing the speedup down from \speed{8.40} to \speed{4.65}.
+
+The long dot product's two input arrays total 8 KiB and fit in the data cache. It still ran 10.92 times as fast with 80 cycles of added delay. The larger matrix multiply also kept almost all of its gain, with speedup changing from \speed{9.26} to \speed{9.25}.
+
+\subsection{Compiler-generated DOT8}
+At zero added delay, the long dot product took 57,456 cycles with scalar LLVM, 1,963 with compiler-generated DOT8, and 3,613 with handwritten LLVM DOT8. The generated and handwritten versions took about one cycle per retired instruction. The generated version retired 1,947 instructions, compared with 3,597 for the handwritten loop.
+
+The generated code was faster than the handwritten code in seven of the ten configurations. The small matrix multiply and both convolution shapes favored the handwritten code. These results measure the whole pass, including loop unrolling and alignment handling.
+
+For one MNIST image, scalar LLVM took 1,248,410 cycles, the generated DOT8 version took 92,586, and the handwritten LLVM version took 143,478. The generated version sped up inference by \speed{13.48} at zero added delay and \speed{6.05} at 80 cycles. Fig.~\ref{fig:memory} shows that both DOT8 paths lost speedup as memory got slower. The compiler-generated version still beat the handwritten LLVM version at every delay.
+
+\Needspace{7\baselineskip}
+\subsection{Physical design}
+Design Compiler reported \(940.27\,\mu\mathrm{m}^2\) of standard-cell area for the standalone DOT8 block in TSMC 16 nm, with 70 flip-flops. Synthesis met the 1 ns clock target with worst reported setup slack rounded to 0.00 ns. After routing in Innovus, the block measured \(59.04\times59.04\,\mu\mathrm{m}^2\), including space for placement and routing. The routed block had \(-14\) ps of worst setup slack and 41 design-rule violations. Timing and design-rule signoff remain open.
+
+Our cycle counts come from simulation with one Rocket configuration and a fixed memory-delay model. The measurements cover one image and the kernel sizes in the benchmark.
+
+\section{Related Work}
+XpulpNN adds packed instructions for quantized neural networks to a RISC-V core~\cite{xpulpnn}. Gemmini uses RoCC to attach a matrix accelerator with its own storage~\cite{gemmini}. Spatz shares scratchpad memory across compact RISC-V vector units~\cite{spatz}. Our design puts a single dot-product unit behind RoCC and uses Rocket's registers to hold its inputs.
+
+\section{Conclusion}
+DOT8 saved cycles mainly by cutting the number of instructions in the inner loop. The MNIST tests showed where that approach hits a limit. After DOT8 cuts the arithmetic time, the same increase in memory delay takes up a larger share of the run. The LLVM pass brings DOT8 to ordinary C loops and generated faster code than the handwritten version in seven of the ten configurations we measured.
+
+\section*{Artifact Availability}
+The repository includes the RTL, simulator harness, benchmarks, and LLVM pass~\cite{dot8repo}. The code used for the benchmark reruns is at revision \texttt{d4deda0}. The report directory includes all 56 hardware measurements, 40 compiler measurements, and the script that rebuilds Table~\ref{tab:hardware} and Fig.~\ref{fig:memory}.
+
+\Needspace{8\baselineskip}
+\section*{Group Dynamics}
+Benjamin Datsko led the project and built the coprocessor. Jordan Jones wrote the LLVM pass. Wei-Tung Lai got Rocket running on macOS and shared benchmark runs with the team. Angela Li verified the four-delay sweep and prepared the updated slides. Tzu-Hsuan Lee shared the rest of the work with the team.
+
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+\end{document}
