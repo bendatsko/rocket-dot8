@@ -38,7 +38,7 @@ We attached the coprocessor to Rocket's standard Rocket Custom Coprocessor (RoCC
 
 \section{Design}
 \subsection{Coprocessor}
-Fig.~\ref{fig:datapath} shows the datapath. Two 64-bit operands hold eight signed bytes each. Eight multipliers feed a three-level adder tree, and the result is added to a 32-bit accumulator that wraps on overflow. All three instructions use the RISC-V custom-0 opcode. \textsc{Clear} resets the accumulator, \textsc{Mac} adds eight products, and \textsc{Read} returns the sum as a sign-extended 64-bit value. Software starts each dot product with \textsc{Clear} and reads the result when it finishes. Only one dot product can use the accumulator at a time.
+Fig.~\ref{fig:datapath} shows the datapath. Two 64-bit operands hold eight signed bytes each. Eight multipliers feed a three-level adder tree, and the result is added to a 32-bit accumulator that wraps on overflow. All three instructions use the RISC-V \mbox{\texttt{custom-0}} opcode. \textsc{Clear} resets the accumulator, \textsc{Mac} adds eight products, and \textsc{Read} returns the sum as a sign-extended 64-bit value. Software starts each dot product with \textsc{Clear} and reads the result when it finishes. Only one dot product can use the accumulator at a time.
 
 \begin{figure*}[t]
   \centering
@@ -48,7 +48,7 @@ Fig.~\ref{fig:datapath} shows the datapath. Two 64-bit operands hold eight signe
   \label{fig:datapath}
 \end{figure*}
 
-The handwritten kernels call these instructions through inline assembly. An aligned 784-element dot product needs one \textsc{Clear}, 98 \textsc{Mac} instructions, and one \textsc{Read}. In the GCC loop we measured, each group of eight products takes six instructions. The loop loads two registers, issues \textsc{Mac}, advances two pointers, and branches. The scalar loop takes 56 instructions for the same eight products. The FIR kernel has an additional cost. It uses shifted, zero-padded copies of the taps to keep loads aligned, which adds one packed group per output.
+The handwritten kernels call these instructions through inline assembly. An aligned 784-element dot product needs one \textsc{Clear}, 98 \textsc{Mac} instructions, and one \textsc{Read}. In the GCC loop we measured, each group of eight products takes six instructions. The loop loads two registers, issues \textsc{Mac}, advances two pointers, and branches. The scalar loop takes 56 instructions for the same eight products. The finite impulse response (FIR) filter uses shifted, zero-padded copies of the taps to keep loads aligned, which adds one packed group per output.
 
 \subsection{Compiler pass}
 The opt-in LLVM pass looks for loops that multiply signed bytes from two contiguous arrays and add the products to one 32-bit sum. The compiler driver inlines small functions so the pass can see these loops inside the kernels. For aligned arrays, the pass emits straight-line code for short dot products. For longer ones, it unrolls the loop to issue four \textsc{Mac} instructions per branch. In the supported \(3\times3\) convolution, the pass can also reuse the accumulator across filter positions when the arrays are aligned.
@@ -79,7 +79,7 @@ We split the 10,000 images in the \texttt{mnist} package (version 1.1.0) into 8,
   \setlength{\tabcolsep}{8pt}
   \begin{tabular}{@{}llrrrrrr@{}}
   \toprule
-   & & \multicolumn{2}{c}{Cycles at zero delay} & \multicolumn{4}{c}{Speedup at added delay (\(\times\))}\\
+   & & \multicolumn{2}{c}{Cycles at \(+0\)} & \multicolumn{4}{c}{Speedup by added cycles (\(\times\))}\\
   \cmidrule(lr){3-4}\cmidrule(l){5-8}
   Kernel & Workload & Stock & DOT8 & 0 & 20 & 40 & 80\\
   \midrule
@@ -110,7 +110,7 @@ At zero added delay, the long dot product took 57,456 cycles with scalar LLVM, 1
 
 The generated code was faster than the handwritten code in seven of the ten configurations. The small matrix multiply and both convolution shapes favored the handwritten code. These results measure the whole pass, including loop unrolling and alignment handling.
 
-For one MNIST image, scalar LLVM took 1,248,410 cycles, the generated DOT8 version took 92,586, and the handwritten LLVM version took 143,478. The generated version sped up inference by \speed{13.48} at zero added delay and \speed{6.05} at 80 cycles. Fig.~\ref{fig:memory} shows that both DOT8 paths lost speedup as memory got slower. The compiler-generated version still beat the handwritten LLVM version at every delay.
+For one MNIST image, scalar LLVM took 1,248,410 cycles, the generated DOT8 version took 92,586, and the handwritten LLVM version took 143,478. The generated version sped up inference by \speed{13.48} at zero added delay and \speed{6.05} at 80 cycles. Fig.~\ref{fig:memory} shows that both DOT8 paths lost speedup as memory got slower. The compiler-generated version still beat the handwritten LLVM version at every delay. The repo also has a separate LLVM 23.1.0 run in \path{compiler/results/optimized/}, which reports a \speed{14.97} MNIST speedup at zero added delay.
 
 \Needspace{7\baselineskip}
 \subsection{Physical design}
@@ -125,7 +125,7 @@ XpulpNN adds packed instructions for quantized neural networks to a RISC-V core~
 DOT8 saved cycles mainly by cutting the number of instructions in the inner loop. The MNIST tests showed where that approach hits a limit. After DOT8 cuts the arithmetic time, the same increase in memory delay takes up a larger share of the run. The LLVM pass brings DOT8 to ordinary C loops and generated faster code than the handwritten version in seven of the ten configurations we measured.
 
 \section*{Artifact Availability}
-The repository includes the RTL, simulator harness, benchmarks, and LLVM pass~\cite{dot8repo}. The code used for the benchmark reruns is at revision \texttt{d4deda0}. The report directory includes all 56 hardware measurements, 40 compiler measurements, and the script that rebuilds Table~\ref{tab:hardware} and Fig.~\ref{fig:memory}.
+The repository includes the RTL, simulator harness, benchmarks, and LLVM pass~\cite{dot8repo}. The figures use the December 6 reruns at revision \texttt{d4deda0}. The report directory includes all 56 hardware measurements, 40 compiler measurements, and the script that rebuilds Table~\ref{tab:hardware} and Fig.~\ref{fig:memory}.
 
 \Needspace{8\baselineskip}
 \section*{Group Dynamics}
