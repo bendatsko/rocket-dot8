@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Regenerate the result table and vector plots from the included rerun CSVs."""
+"""Regenerate the result tables and vector plot from the included rerun CSVs."""
 
 import csv
 from pathlib import Path
@@ -41,7 +41,9 @@ def require_sweep(rows, n_workloads):
 
 
 def shape_label(shape):
-    return shape.replace("->", r"$\to$").replace("x", r"$\times$")
+    dimensions, _, filters = shape.partition(" f")
+    label = dimensions.replace("->", r"$\to$").replace("x", r"$\times$")
+    return f"{label}, {filters} filters" if filters else label
 
 
 def write_table(hardware):
@@ -67,12 +69,30 @@ def write_table(hardware):
         file.write("}\n")
 
 
+def write_compiler_table(compiler):
+    out = HERE / "figures" / "compiler-table.tex"
+    with out.open("w") as file:
+        file.write("\\newcommand{\\CompilerTableRows}{%\n")
+        for (kernel, shape, delay), row in compiler.items():
+            if delay != 0:
+                continue
+            label, size = ("MNIST", "One image") if (kernel, shape) == DIGIT else (
+                LABELS[kernel], shape_label(shape)
+            )
+            generated = speedup(row, "scalar_cycles", "auto_cycles")
+            handwritten = speedup(row, "scalar_cycles", "handwritten_cycles")
+            file.write(f"{label} & {size} & {generated:.2f} & {handwritten:.2f}" + r" \\%" + "\n")
+        file.write("}\n")
+
+
 def plot_memory(hardware, compiler):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     from matplotlib.ticker import FuncFormatter
 
+    plt.rcParams["font.family"] = "serif"
+    plt.rcParams["font.serif"] = ["Times New Roman", "Liberation Serif", "DejaVu Serif"]
     fig, (left, right) = plt.subplots(1, 2, figsize=(7.1, 2.42), sharey=True, layout="constrained")
     navy, teal, gray = "#00274C", "#007C78", "#506573"
     left.plot(DELAYS, [
@@ -95,12 +115,15 @@ def plot_memory(hardware, compiler):
     left.set_ylabel("Cycle speedup", fontsize=9)
     for axis in (left, right):
         axis.set(xlim=(-4, 84), ylim=(0, 15), xticks=DELAYS, yticks=(0, 3, 6, 9, 12, 15))
-        axis.set_xlabel("Added memory cycles", fontsize=9)
+        axis.set_xlabel("Added memory delay (cycles)", fontsize=9)
         axis.yaxis.set_major_formatter(FuncFormatter(lambda value, _: f"{value:.0f}×"))
-        axis.tick_params(labelsize=8, length=3, color=gray)
+        axis.tick_params(labelsize=9, length=3, color=gray)
         axis.grid(axis="y", color="#dce4e9", linewidth=0.8)
         axis.spines[["top", "right"]].set_visible(False)
-        axis.legend(loc="lower left", frameon=False, fontsize=7.7, handlelength=2)
+        axis.legend(
+            loc="lower left", fontsize=9, handlelength=2,
+            facecolor="white", edgecolor="none", framealpha=1,
+        )
     with matplotlib.rc_context({"pdf.fonttype": 42}):
         fig.savefig(HERE / "figures" / "memory-sweep.pdf", metadata={"CreationDate": None})
     plt.close(fig)
@@ -112,6 +135,7 @@ def main():
     require_sweep(hardware, 14)
     require_sweep(compiler, 10)
     write_table(hardware)
+    write_compiler_table(compiler)
     plot_memory(hardware, compiler)
 
 

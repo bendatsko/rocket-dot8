@@ -1,0 +1,39 @@
+% Vector redraw of the team's docs/dot8.png, checked against hw/Dot8RoCC.v.
+\begin{tikzpicture}[
+    font=\footnotesize, >={Stealth[length=4pt,width=4pt]},
+    box/.style={draw, fill=white, align=center, minimum height=0.46cm},
+    lane/.style={box, minimum width=0.55cm, inner sep=1pt},
+    signal/.style={->, line width=0.55pt}
+]
+  \draw[rounded corners=2pt, fill=black!8] (0,0.35) rectangle (2.4,4.9);
+  \node[align=center, font=\footnotesize\bfseries] at (1.2,2.6) {Rocket\\processor};
+  \draw[rounded corners=2pt] (5.5,0) rectangle (14.8,5.05);
+  \node[font=\footnotesize\bfseries] at (10.15,4.75) {DOT8 coprocessor};
+
+  \node[anchor=west] at (10.85,4.12) {Signed bytes in \texttt{rs1}};
+  \node[anchor=west] at (10.85,2.98) {Signed bytes in \texttt{rs2}};
+  \node[anchor=west] at (10.85,3.55) {Eight signed multipliers};
+  \foreach \i in {0,...,7} {
+    \pgfmathsetmacro{\lanex}{6.25 + 0.58*\i}
+    \node[lane] at (\lanex,4.12) {$a_{\i}$};
+    \node[lane] at (\lanex,2.98) {$b_{\i}$};
+    \node at (\lanex,3.55) {$\times$};
+    \draw[signal] (\lanex,2.73) -- (\lanex,2.40);
+  }
+  \node[box, fill=black!8, minimum width=4.65cm] (tree) at (8.28,2.12)
+    {Three-level adder tree};
+  \node[circle, draw, inner sep=1pt, minimum size=0.35cm] (add)
+    at (8.28,1.13) {$+$};
+  \node[box, minimum width=2.2cm] (total) at (11.05,1.13)
+    {32-bit accumulator};
+  \draw[signal] (tree.south) -- node[right]{19-bit sum} (add.north);
+  \draw[signal] (add.east) -- (total.west);
+  \draw[signal] (total.south) -- ++(0,-0.27) -| (add.south);
+  \node[anchor=west] at (12.25,1.13) {\textsc{Clear} zeros sum};
+
+  \draw[signal] (2.4,4.1) -- node[above]{\textsc{Mac} via RoCC}
+    node[below]{Two 64-bit operands} (5.5,4.1);
+  \draw[signal] (total.south) -- ++(0,-0.62) -| (5.35,1.13) -- (2.4,1.13);
+  \node[above] at (3.95,1.13) {\textsc{Read} result};
+  \node[below] at (3.92,1.13) {64-bit sign extension};
+\end{tikzpicture}
