@@ -23,7 +23,8 @@
   \IEEEauthorblockN{Benjamin~Datsko, Jordan~Jones, Tzu-Hsuan~Lee, Wei-Tung~Lai, and~Angela~Li}
   \IEEEauthorblockA{\textit{University of Michigan}\\Ann Arbor, MI, USA}%
 }
-\IEEEspecialpapernotice{EECS 573 Microarchitecture Project, Fall 2026}
+\IEEEspecialpapernotice{EECS 573 Microarchitecture Project, Fall 2026\\
+  {\normalfont\footnotesize\url{https://github.com/bendatsko/rocket-dot8/tree/main}}}
 \maketitle
 
 \begin{abstract}
@@ -38,8 +39,6 @@ Coprocessor, dot product, INT8 inference, LLVM, RISC-V, Rocket.
 Quantization lets a neural network store weights as bytes and use integer arithmetic~\cite{jacob}. On scalar Rocket, the inner loop of a dot product still loads two bytes and does a multiply, an add, and loop bookkeeping for every pair. Our MNIST classifier does 101,632 multiply-accumulates (MACs) for one image. Since an RV64 register can hold eight bytes, we can load eight pairs at once and use one instruction to multiply and accumulate them.
 
 We attached the coprocessor to Rocket's standard Rocket Custom Coprocessor (RoCC) port~\cite{rocket}. Rocket handles loads, address updates, and branches, and sends the operands from its registers. We measured the speedup from using the new instructions by hand, then tested how much speed the LLVM pass could get from the original C loops.
-
-The source code and benchmark data are available in the \href{https://github.com/bendatsko/rocket-dot8/tree/main}{Rocket-dot8 GitHub repository}~\cite{dot8repo}.
 
 \section{Design}
 \subsection{Coprocessor}
