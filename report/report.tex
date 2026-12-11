@@ -39,6 +39,8 @@ Quantization lets a neural network store weights as bytes and use integer arithm
 
 We attached the coprocessor to Rocket's standard Rocket Custom Coprocessor (RoCC) port~\cite{rocket}. Rocket handles loads, address updates, and branches, and sends the operands from its registers. We measured the speedup from using the new instructions by hand, then tested how much speed the LLVM pass could get from the original C loops.
 
+The source code and benchmark data are available in the \href{https://github.com/bendatsko/rocket-dot8/tree/main}{Rocket-dot8 GitHub repository}~\cite{dot8repo}.
+
 \section{Design}
 \subsection{Coprocessor}
 Fig.~\ref{fig:datapath} shows the datapath. Two 64-bit operands hold eight signed bytes each. Eight multipliers feed a three-level adder tree. The tree sums the products in 19 bits and sign-extends the sum before adding it to the 32-bit accumulator, which wraps on overflow. All three instructions use the RISC-V \mbox{\texttt{custom-0}} opcode. \textsc{Clear} resets the accumulator, \textsc{Mac} adds eight products, and \textsc{Read} returns the sum as a sign-extended 64-bit value.
